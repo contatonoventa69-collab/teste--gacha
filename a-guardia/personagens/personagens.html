@@ -45,14 +45,14 @@
    ========================================================= */
 
 const C = {
-  outline: "#4A2E2E",
+  outline: "#6B3F38",
   skin: ["#FFEADF", "#FFD6C2"], skinFlat: "#FFDFCF", skinShade: "#F2BBA0",
-  boyHair:   { base: "#3B2A24", shade: "#2A1D19", hi: "#8A6352", line: "#1E1411" },
+  boyHair:   { base: "#3B2A24", shade: "#2A1D19", hi: "#B08672", line: "#1A0F0B", grad: "url(#boyHairL)" },
   boyEye:    ["#7A3E0E", "#D98E2B", "#FFD98A"],
   teal: "#2FB7A8",
-  angelHair: { base: "#ECE6F7", shade: "#CFC6EA", hi: "#FFFFFF", line: "#8C82B5" },
+  angelHair: { base: "#ECE6F7", shade: "#CFC6EA", hi: "#FFFFFF", line: "#9A90C2", grad: "url(#angelHairL)" },
   angelEye:  ["#9A6B08", "#F0C040", "#FFF3BF"],
-  demonHair: { base: "#1E1426", shade: "#0E0912", hi: "#4A2A50", line: "#000000", tip: "#8B0F2A" },
+  demonHair: { base: "#1E1426", shade: "#0E0912", hi: "#6A3A70", line: "#000000", tip: "#8B0F2A", grad: "url(#demonHairL)" },
   demonEye:  ["#4A0010", "#FF2A3A", "#FFB08A"],
 };
 const f1 = n => +n.toFixed(1);
@@ -84,6 +84,9 @@ function defs() {
     ${g("dressG", ["#FFFFFF", "#F1EEFA", "#DCD6F0"])}
     ${g("dressDG", ["#2A1C2E", "#1C1420", "#0A060C"])}
     ${g("demonTips", [C.demonHair.base, C.demonHair.base, C.demonHair.tip])}
+    <linearGradient id="boyHairL" gradientUnits="userSpaceOnUse" x1="0" y1="-90" x2="0" y2="50"><stop offset="0" stop-color="#2A1B16"/><stop offset=".55" stop-color="#3E2B24"/><stop offset="1" stop-color="#5A3F33"/></linearGradient>
+    <linearGradient id="angelHairL" gradientUnits="userSpaceOnUse" x1="0" y1="-90" x2="0" y2="140"><stop offset="0" stop-color="#D8CFF0"/><stop offset=".5" stop-color="#EEE9F8"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+    <linearGradient id="demonHairL" gradientUnits="userSpaceOnUse" x1="0" y1="-90" x2="0" y2="140"><stop offset="0" stop-color="#0E0912"/><stop offset=".55" stop-color="#1E1426"/><stop offset="1" stop-color="#5A0A20"/></linearGradient>
     <pattern id="stripes" patternUnits="userSpaceOnUse" width="20" height="16">
       <rect width="20" height="16" fill="#FFFFFF"/><rect width="20" height="8" fill="#E8504A"/>
     </pattern>
@@ -164,18 +167,18 @@ function lock(x1, y1, x2, y2, tx, ty, bend = 0) {
     line: `M${x1} ${y1} Q${c1[0]} ${c1[1]} ${tx} ${ty} Q${c2[0]} ${c2[1]} ${x2} ${y2}`,
   };
 }
-// cada mecha: cor base + metade em sombra (cel 2 tons) + fio de brilho + contorno só nas laterais
+// mecha lisa: preenchimento em degradê + contorno fino só nas laterais
 function locks(list, H, fill) {
-  return list.map((a, i) => {
-    const [x1, y1, x2, y2, tx, ty, b = 0] = a;
-    const l = lock(...a), sh = lock(f1((x1 + x2) / 2), f1((y1 + y2) / 2), x2, y2, tx, ty, b);
-    const qx = x1 * .7 + x2 * .3, qy = y1 * .7 + y2 * .3;
-    const h1 = [f1(qx + (tx - qx) * .12), f1(qy + (ty - qy) * .12)], h2 = [f1(qx + (tx - qx) * .45 + b * .3), f1(qy + (ty - qy) * .45)];
-    return `<path d="${l.fill}" fill="${fill || H.base}"/>
-      <path d="${sh.fill}" fill="${H.shade}" opacity=".55"/>
-      ${i % 2 ? "" : `<path d="M${h1.join(" ")} L${h2.join(" ")}" stroke="${H.hi}" stroke-width="1.8" stroke-linecap="round" opacity=".4"/>`}
-      <path d="${l.line}" fill="none" stroke="${H.line}" stroke-width="2.3" stroke-linejoin="round"/>`;
+  return list.map(a => {
+    const l = lock(...a);
+    return `<path d="${l.fill}" fill="${fill || H.grad || H.base}"/><path d="${l.line}" fill="none" stroke="${H.line}" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/>`;
   }).join("");
+}
+// faixa de brilho (anel) sobre o topo do cabelo
+function shine(H, y = -54, w = 50) {
+  const pts = [];
+  for (let i = 0; i <= 12; i++) { const x = w - i * (2 * w / 12); pts.push(`L${f1(x)} ${f1(y + (i % 2 ? 4 : -6) + Math.abs(x) * .18)}`); }
+  return `<path d="M${-w} ${f1(y + w * .18)} Q0 ${y - 28} ${w} ${f1(y + w * .18)} ${pts.join(" ")} Z" fill="${H.hi}" opacity=".3"/>`;
 }
 
 /* ---------- olhos (estilo gacha: altos, cílio grosso, íris em degradê, 3 brilhos) ---------- */
@@ -185,7 +188,7 @@ function eye(x, y, style, side) {
   if (style === "closed")
     return `<g transform="translate(${x} ${y + 4}) scale(${side} 1)">
       <path d="M-17 -1 Q0 12 17 -2 Q0 7 -17 -1 Z" fill="#1E1411"/>
-      <path d="M15 -2 L21 -5" stroke="#1E1411" stroke-width="2.4" stroke-linecap="round"/></g>`;
+      <path d="M15 -2 L21 -5" stroke="#1E1411" stroke-width="1.8" stroke-linecap="round"/></g>`;
   const d = style === "demon";
   const pal = { kid: "boyEyeG", teen: "boyEyeG", angel: "angelEyeG", demon: "demonEyeG" }[style];
   const s = `<path d="${SCLERA}" fill="${d ? "#2A0710" : "#fff"}"/>
@@ -218,8 +221,8 @@ function eye(x, y, style, side) {
 function boyHead({ eyes = "kid", brows = "neutral", mouth = "smile", grow = 0, blush = .5 } = {}) {
   const H = C.boyHair, g = grow;
   const bangs = [
-    [-78, -20, -56, -46, -63, 46 + g, -4],
-    [78, -20, 56, -46, 63, 42 + g, 4],
+    [-80, -16, -56, -46, -64, 44 + g, -6],
+    [80, -16, 56, -46, 64, 40 + g, 6],
     [-68, -40, -38, -64, -55, 6 + g, -8],
     [64, -44, 34, -64, 53, 4 + g, 6],
     [-50, -60, -16, -72, -39, -2 + g, -10],
@@ -231,19 +234,19 @@ function boyHead({ eyes = "kid", brows = "neutral", mouth = "smile", grow = 0, b
   const ex = 25, ey = 14;
   const browD = { neutral: "M-9 1 Q1 -4 10 0", happy: "M-9 2 Q1 -5 10 1", sad: "M-9 -4 Q1 -3 10 2", surprised: "M-9 -1 Q1 -8 10 -1" }[brows];
   const mouthD = {
-    smile: `<path d="M-7 41 Q0 47 7 41" stroke="${C.outline}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
+    smile: `<path d="M-7 41 Q0 47 7 41" stroke="${C.outline}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`,
     open: `<path d="M-9 39 Q0 52 9 39 Z" fill="#C9374F" stroke="${C.outline}" stroke-width="2" stroke-linejoin="round"/><path d="M-4.5 45.5 Q0 49 4.5 45.5 Q0 43.5 -4.5 45.5Z" fill="#FF8FA3"/>`,
-    sad: `<path d="M-5 45 Q0 42 5 45" stroke="${C.outline}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
-    neutral: `<path d="M-4 44 Q0 45.2 4 44" stroke="${C.outline}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
+    sad: `<path d="M-5 45 Q0 42 5 45" stroke="${C.outline}" stroke-width="1.7" fill="none" stroke-linecap="round"/>`,
+    neutral: `<path d="M-4 44 Q0 45.2 4 44" stroke="${C.outline}" stroke-width="1.7" fill="none" stroke-linecap="round"/>`,
     o: `<ellipse cx="0" cy="44" rx="4.5" ry="6" fill="#A8324A" stroke="${C.outline}" stroke-width="1.8"/>`,
   }[mouth];
   const back = bumpy(78, 76, -12, 160, 380, 9, 1.09) + ` L54 46 Q0 60 -54 46 Z`;
   return `
-    <path d="${back}" fill="${H.base}" stroke="${H.line}" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="${back}" fill="${H.grad}" stroke="${H.line}" stroke-width="2" stroke-linejoin="round"/>
     <path d="M-56 40 Q-70 -6 -60 -36 Q-40 -62 0 -64 Q40 -62 60 -36 Q70 -6 56 40 Z" fill="${H.shade}"/>
-    <ellipse cx="-58" cy="12" rx="9" ry="12" fill="url(#skinG)" stroke="${C.outline}" stroke-width="2.2"/>
-    <ellipse cx="58" cy="12" rx="9" ry="12" fill="url(#skinG)" stroke="${C.outline}" stroke-width="2.2"/>
-    <path d="${FACE_BOY}" fill="url(#skinG)" stroke="${C.outline}" stroke-width="2.6"/>
+    <ellipse cx="-58" cy="12" rx="9" ry="12" fill="url(#skinG)" stroke="${C.outline}" stroke-width="1.7"/>
+    <ellipse cx="58" cy="12" rx="9" ry="12" fill="url(#skinG)" stroke="${C.outline}" stroke-width="1.7"/>
+    <path d="${FACE_BOY}" fill="url(#skinG)" stroke="${C.outline}" stroke-width="2"/>
     <g clip-path="url(#faceBoy)">
       <path d="${shadow}" transform="translate(2 9)" fill="${C.skinShade}"/>
       <path d="M34 -60 C70 -20 54 46 4 72 L80 72 L80 -60 Z" fill="${C.skinShade}" opacity=".35"/>
@@ -256,11 +259,8 @@ function boyHead({ eyes = "kid", brows = "neutral", mouth = "smile", grow = 0, b
     <path d="M-1 31 Q0 33 1.5 31" stroke="#C98A7A" stroke-width="1.8" fill="none" stroke-linecap="round"/>
     ${mouthD}
     <g class="hairSway">${locks(bangs, H)}</g>
-    <path d="M-50 -58 Q-32 -72 -12 -74 M4 -75 Q20 -74 34 -66" stroke="${H.hi}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".55"/>
-    <g transform="translate(2 -82)"><g class="cow">
-      <path d="M-6 4 C-6 -20 16 -30 24 -18 C14 -22 6 -16 6 4 Z" fill="${H.base}" stroke="${H.line}" stroke-width="2.3" stroke-linejoin="round"/>
-    </g></g>
-    <g fill="none" stroke="${H.line}" stroke-width="2.4" stroke-linecap="round">
+    ${shine(H, -56, 46)}
+    <g fill="none" stroke="${H.line}" stroke-width="1.8" stroke-linecap="round">
       <path d="${browD}" transform="translate(-${ex} -22) scale(-1 1)"/>
       <path d="${browD}" transform="translate(${ex} -22)"/>
     </g>`;
@@ -272,7 +272,7 @@ function boy(o) {
   const L = C.outline;
   const top = -legH - torsoH, waistY = top + torsoH * .72;
   const hemY = -legH + (F.long || 10), hemW = hip / 2 + (F.flare || 4);
-  const headY = top - 49 * hs;
+  const headY = top - 84 * hs;
   const out = [], upper = [];
   const G = { sw, top, hemY, hemW, waistY, legH, torsoH, headY, hs };
 
@@ -284,20 +284,20 @@ function boy(o) {
   ];
   for (const s of [-1, 1]) {
     const p = leg(s);
-    out.push(`<path d="${limb(p)}" fill="url(#skinG)" stroke="${L}" stroke-width="2.4"/>`);
-    if (F.socks) out.push(`<path d="${limb([lerp(p[1], p[2], 1 - F.socks), p[2]])}" fill="${F.sockColor || "#fff"}" stroke="${L}" stroke-width="2.2"/>`);
+    out.push(`<path d="${limb(p)}" fill="url(#skinG)" stroke="${L}" stroke-width="1.8"/>`);
+    if (F.socks) out.push(`<path d="${limb([lerp(p[1], p[2], 1 - F.socks), p[2]])}" fill="${F.sockColor || "#fff"}" stroke="${L}" stroke-width="1.7"/>`);
     const short = F.pants.len === "short";
     const end = short ? lerp(p[0], p[1], .9) : lerp(p[1], p[2], F.boots ? .25 : .96);
     const pts = short ? [{ ...p[0], w: p[0].w + 7 }, { ...end, w: end.w + 9 }]
                       : [{ ...p[0], w: p[0].w + 6 }, { ...p[1], w: p[1].w + 6 }, { ...end, w: end.w + 7 }];
-    out.push(`<path d="${limb(pts)}" fill="${F.pants.color}" stroke="${L}" stroke-width="2.4"/>`);
-    if (F.boots) out.push(`<path d="${limb([{ ...lerp(p[1], p[2], .12), w: W.knee + 7 }, { ...p[2], w: W.ankle + 8 }])}" fill="${F.boots}" stroke="${L}" stroke-width="2.4"/>`);
+    out.push(`<path d="${limb(pts)}" fill="${F.pants.color}" stroke="${L}" stroke-width="1.8"/>`);
+    if (F.boots) out.push(`<path d="${limb([{ ...lerp(p[1], p[2], .12), w: W.knee + 7 }, { ...p[2], w: W.ankle + 8 }])}" fill="${F.boots}" stroke="${L}" stroke-width="1.8"/>`);
     if (F.pants.stripe) out.push(`<path d="M${f1(s * (hip * .26 + W.thigh / 2 + 1))} ${-legH} L${f1(s * (hip * .24 + W.ankle / 2 + 2))} -18" stroke="${F.pants.stripe}" stroke-width="3"/>`);
     // sapato em 3/4: bico arredondado virado para fora, solado, cadarço
     const ax = s * (hip * .24 + 4), w = W.ankle * 1.2;
     const xL = f1(ax - w * (s < 0 ? 1.2 : .9)), xR = f1(ax + w * (s > 0 ? 1.2 : .9));
     const sc = F.boots || F.shoes;
-    out.push(`<path d="M${xL} -1 L${xL} -6 Q${xL} -19 ${f1(ax)} -20 Q${xR} -19 ${xR} -6 L${xR} -1 Z" fill="${sc}" stroke="${L}" stroke-width="2.3" stroke-linejoin="round"/>`);
+    out.push(`<path d="M${xL} -1 L${xL} -6 Q${xL} -19 ${f1(ax)} -20 Q${xR} -19 ${xR} -6 L${xR} -1 Z" fill="${sc}" stroke="${L}" stroke-width="1.8" stroke-linejoin="round"/>`);
     out.push(`<path d="M${f1(xL - 1)} -6 L${f1(xR + 1)} -6 L${f1(xR + 1)} -1 Q${f1(ax)} 1 ${f1(xL - 1)} -1 Z" fill="${F.sole || "#fff"}" stroke="${L}" stroke-width="1.8" stroke-linejoin="round"/>`);
     if (!F.boots) out.push(`<path d="M${f1(ax - w * .38)} -15 L${f1(ax + w * .38)} -15 M${f1(ax - w * .32)} -11 L${f1(ax + w * .32)} -11" stroke="${F.lace || "#fff"}" stroke-width="1.8" stroke-linecap="round" opacity=".9"/>`);
     out.push(`<path d="M${f1(ax + s * w * .5)} -16 Q${f1(ax + s * w * .85)} -14 ${f1(ax + s * w * .9)} -9" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" opacity=".45"/>`);
@@ -310,12 +310,12 @@ function boy(o) {
     }
   }
   // quadril
-  out.push(`<path d="M${-hip / 2 - 3} ${-legH - 16} L${hip / 2 + 3} ${-legH - 16} L${f1(hip * .26 + W.thigh / 2 + 3)} ${-legH + 6} Q0 ${-legH + 14} ${f1(-hip * .26 - W.thigh / 2 - 3)} ${-legH + 6} Z" fill="${F.pants.color}" stroke="${L}" stroke-width="2.4" stroke-linejoin="round"/>`);
+  out.push(`<path d="M${-hip / 2 - 3} ${-legH - 16} L${hip / 2 + 3} ${-legH - 16} L${f1(hip * .26 + W.thigh / 2 + 3)} ${-legH + 6} Q0 ${-legH + 14} ${f1(-hip * .26 - W.thigh / 2 - 3)} ${-legH + 6} Z" fill="${F.pants.color}" stroke="${L}" stroke-width="1.8" stroke-linejoin="round"/>`);
   out.push(`<path d="M0 ${-legH - 12} L0 ${-legH + 8}" stroke="#000" stroke-width="1.4" opacity=".25"/>`);
 
-  if (F.hood) upper.push(`<path d="M${-sw * .4} ${top + 6} Q0 ${top - 26} ${sw * .4} ${top + 6} Q0 ${top + 16} ${-sw * .4} ${top + 6}Z" fill="${F.hood}" stroke="${L}" stroke-width="2.4"/>`);
-  if (F.backpack) upper.push(`<rect x="${-sw / 2 - 8}" y="${top + 12}" width="${sw + 16}" height="${f1(torsoH * .72)}" rx="12" fill="${F.backpack}" stroke="${L}" stroke-width="2.4"/>`);
-  upper.push(`<path d="${limb([{ x: 0, y: top - 30, w: 12 * hs }, { x: 0, y: top + 4, w: 14 * hs }])}" fill="${C.skinShade}" stroke="${L}" stroke-width="2.2"/>`);
+  if (F.hood) upper.push(`<path d="M${-sw * .4} ${top + 6} Q0 ${top - 26} ${sw * .4} ${top + 6} Q0 ${top + 16} ${-sw * .4} ${top + 6}Z" fill="${F.hood}" stroke="${L}" stroke-width="1.8"/>`);
+  if (F.backpack) upper.push(`<rect x="${-sw / 2 - 8}" y="${top + 12}" width="${sw + 16}" height="${f1(torsoH * .72)}" rx="12" fill="${F.backpack}" stroke="${L}" stroke-width="1.8"/>`);
+  upper.push(`<path d="${limb([{ x: 0, y: top - 24 * hs, w: 12.5 * hs }, { x: 0, y: top + 4, w: 14.5 * hs }])}" fill="url(#skinG)" stroke="${L}" stroke-width="1.7"/><path d="M${-6 * hs} ${top - 14 * hs} Q0 ${top - 8 * hs} ${6 * hs} ${top - 14 * hs}" stroke="${C.skinShade}" stroke-width="${5 * hs}" fill="none" stroke-linecap="round"/>`);
 
   // braços: ombro → cotovelo → punho
   const wrists = {};
@@ -324,13 +324,13 @@ function boy(o) {
     const E = { x: s * (sw / 2 + 2), y: S.y + arm[0], w: W.elbow };
     const R = { x: s * (sw / 2 + 5), y: E.y + arm[1], w: W.wrist };
     wrists[s] = R;
-    upper.push(`<path d="${limb([S, E, R])}" fill="url(#skinG)" stroke="${L}" stroke-width="2.4"/>`);
+    upper.push(`<path d="${limb([S, E, R])}" fill="url(#skinG)" stroke="${L}" stroke-width="1.8"/>`);
     if (F.sleeve === "short") {
-      upper.push(`<path d="${limb([{ ...S, w: S.w + 8 }, { ...lerp(S, E, .55), w: W.arm + 9 }])}" fill="${F.sleeveFill || F.top}" stroke="${L}" stroke-width="2.4"/>`);
+      upper.push(`<path d="${limb([{ ...S, w: S.w + 8 }, { ...lerp(S, E, .55), w: W.arm + 9 }])}" fill="${F.sleeveFill || F.top}" stroke="${L}" stroke-width="1.8"/>`);
       upper.push(`<path d="${limb([{ ...lerp(S, E, .46), w: W.arm + 9 }, { ...lerp(S, E, .55), w: W.arm + 9 }])}" fill="${F.sleeveHem || "#fff"}" stroke="${L}" stroke-width="1.8"/>`);
     } else {
       const c = lerp(E, R, .84), c2 = lerp(E, R, .72);
-      upper.push(`<path d="${limb([{ ...S, w: S.w + 7 }, { ...E, w: E.w + 7 }, { ...c, w: c.w + 8 }])}" fill="${F.sleeveFill || F.top}" stroke="${L}" stroke-width="2.4"/>`);
+      upper.push(`<path d="${limb([{ ...S, w: S.w + 7 }, { ...E, w: E.w + 7 }, { ...c, w: c.w + 8 }])}" fill="${F.sleeveFill || F.top}" stroke="${L}" stroke-width="1.8"/>`);
       upper.push(`<path d="${limb([{ ...c2, w: c2.w + 8 }, { ...c, w: c.w + 8 }])}" fill="${F.cuff || F.top}" stroke="${L}" stroke-width="2"/>`);
       upper.push(`<path d="M${f1(E.x - s * 5)} ${f1(E.y - 5)} q${s * 4} 4 ${s * 9} 2 M${f1(E.x - s * 3)} ${f1(E.y + 3)} q${s * 3} 3 ${s * 7} 1" stroke="#000" stroke-width="1.3" fill="none" opacity=".3"/>`);
     }
@@ -351,7 +351,7 @@ function boy(o) {
     L${a - 6} ${ap} Q${a - 9} ${f1(waistY)} ${hemW} ${hemY} Q0 ${hemY + 4} ${-hemW} ${hemY}
     Q${-(a - 9)} ${f1(waistY)} ${-(a - 6)} ${ap} L${-a} ${top + 18}
     Q${-(a + 2)} ${top + 5} ${-(a - 11)} ${top + 3} Z`;
-  upper.push(`<path d="${torso}" fill="${F.topFill || F.top}" stroke="${L}" stroke-width="2.6" stroke-linejoin="round"/>`);
+  upper.push(`<path d="${torso}" fill="${F.topFill || F.top}" stroke="${L}" stroke-width="2" stroke-linejoin="round"/>`);
   upper.push(`<path d="M${a - 8} ${top + 18} L${a - 12} ${ap} Q${a - 14} ${f1(waistY)} ${hemW - 8} ${hemY - 2} L${hemW - 2} ${hemY - 2} Q${a - 9} ${f1(waistY)} ${a - 6} ${ap} Z" fill="#000" opacity=".13"/>`);
   if (F.detail) upper.push(F.detail(G));
   upper.push(`<g transform="translate(0 ${f1(headY)}) scale(${hs})"><g class="headSway">${boyHead(head)}</g></g>`);
@@ -384,11 +384,11 @@ const OUTFITS = {
         <path d="M${cx - 110} ${ct} Q${cx} ${ct - 98} ${cx + 110} ${ct}
                  Q${cx + 83} ${ct + 10} ${cx + 56} ${ct} Q${cx + 28} ${ct + 10} ${cx} ${ct}
                  Q${cx - 28} ${ct + 10} ${cx - 56} ${ct} Q${cx - 83} ${ct + 10} ${cx - 110} ${ct} Z"
-              fill="#4A90D9" stroke="${C.outline}" stroke-width="2.6" stroke-linejoin="round"/>
+              fill="#4A90D9" stroke="${C.outline}" stroke-width="2" stroke-linejoin="round"/>
         <path d="M${cx} ${ct - 48} Q${cx - 32} ${ct - 30} ${cx - 56} ${ct} M${cx} ${ct - 48} Q${cx + 30} ${ct - 30} ${cx + 56} ${ct}" stroke="#2F6DB0" stroke-width="2" fill="none"/>
         <path d="M${cx - 76} ${ct - 22} Q${cx - 40} ${ct - 52} ${cx - 4} ${ct - 52}" stroke="#BFE0FF" stroke-width="6" fill="none" stroke-linecap="round" opacity=".7"/>
         <path d="M${cx} ${ct - 48} l0 -10" stroke="#2E2E3A" stroke-width="4" stroke-linecap="round"/>
-        <circle cx="${f1(hx + 1)}" cy="${f1(hy + 4)}" r="7.4" fill="${C.skinFlat}" stroke="${C.outline}" stroke-width="2.2"/>
+        <circle cx="${f1(hx + 1)}" cy="${f1(hy + 4)}" r="7.4" fill="${C.skinFlat}" stroke="${C.outline}" stroke-width="1.7"/>
         <path d="M${f1(hx - 5)} ${f1(hy + 2)} L${f1(hx + 6)} ${f1(hy + 2)}" stroke="${C.outline}" stroke-width="1.2" opacity=".5"/>`;
     },
   },
@@ -402,10 +402,10 @@ const OUTFITS = {
       <path d="M${-sw * .36} ${hemY - 8} L${sw * .36} ${hemY - 8}" stroke="#20305A" stroke-width="5"/>
       <path d="M${-sw * .3} ${top + 36} l8 0 0 8 -8 0z" fill="#E8C66A"/>`,
     front: ({ wristL }) => `<g transform="translate(${f1(wristL.x + 4)} ${f1(wristL.y - 30)}) rotate(-6)">
-        <rect x="-16" y="0" width="34" height="46" rx="3" fill="#3C7DC4" stroke="${C.outline}" stroke-width="2.2"/>
-        <rect x="-12" y="-8" width="32" height="44" rx="3" fill="#E8C66A" stroke="${C.outline}" stroke-width="2.2"/>
-        <rect x="-8" y="-14" width="30" height="42" rx="3" fill="#D9483B" stroke="${C.outline}" stroke-width="2.2"/></g>
-        <circle cx="${f1(wristL.x)}" cy="${f1(wristL.y + 2)}" r="7.4" fill="${C.skinFlat}" stroke="${C.outline}" stroke-width="2.2"/>`,
+        <rect x="-16" y="0" width="34" height="46" rx="3" fill="#3C7DC4" stroke="${C.outline}" stroke-width="1.7"/>
+        <rect x="-12" y="-8" width="32" height="44" rx="3" fill="#E8C66A" stroke="${C.outline}" stroke-width="1.7"/>
+        <rect x="-8" y="-14" width="30" height="42" rx="3" fill="#D9483B" stroke="${C.outline}" stroke-width="1.7"/></g>
+        <circle cx="${f1(wristL.x)}" cy="${f1(wristL.y + 2)}" r="7.4" fill="${C.skinFlat}" stroke="${C.outline}" stroke-width="1.7"/>`,
   },
   p3b: { // 11 anos — Parte 3 (parque)
     top: "#4CAF6A", sleeve: "long", cuff: "#3A8F55", hood: "#3E9A5B", flare: 6,
@@ -413,11 +413,11 @@ const OUTFITS = {
     detail: ({ sw, top, hemY }) => `
       <path d="M${-sw * .28} ${hemY - 28} Q0 ${hemY - 38} ${sw * .28} ${hemY - 28} L${sw * .24} ${hemY - 6} L${-sw * .24} ${hemY - 6} Z" fill="#3E9A5B" stroke="${C.outline}" stroke-width="2"/>
       <path d="M${-sw * .38} ${top + 3} Q0 ${top + 26} ${sw * .38} ${top + 3} Q0 ${top + 13} ${-sw * .38} ${top + 3} Z" fill="#3E9A5B" stroke="${C.outline}" stroke-width="2"/>
-      <path d="M-6 ${top + 12} L-7 ${top + 36} M6 ${top + 12} L7 ${top + 36}" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M-6 ${top + 12} L-7 ${top + 36} M6 ${top + 12} L7 ${top + 36}" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
       <path d="M${-sw * .38} ${hemY - 4} Q0 ${hemY} ${sw * .38} ${hemY - 4}" stroke="#3A8F55" stroke-width="6" fill="none"/>`,
     front: ({ sw }) => `<g transform="translate(${-sw / 2 - 44} -22)">
         <circle r="22" fill="#fff"/><path d="M-22 0 Q0 -12 22 0 Q0 12 -22 0Z" fill="#E8504A"/>
-        <circle r="22" fill="none" stroke="${C.outline}" stroke-width="2.6"/>
+        <circle r="22" fill="none" stroke="${C.outline}" stroke-width="2"/>
         <path d="M-12 -14 Q-6 -18 0 -18" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/></g>`,
   },
   p4: { // 16 anos — Partes 4 e 5 (quarto)
@@ -448,7 +448,7 @@ function wing(side) {
   const n = 10;
   for (let i = n - 1; i >= 0; i--) {
     const t = i / (n - 1), [x, y] = P(t), len = 80 + t * 200, a = 96 - t * 38;
-    s += `<path d="${feather(len, 26)}" transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(a)})" fill="${fill[0]}" stroke="${line}" stroke-width="2.2" stroke-linejoin="round"/>
+    s += `<path d="${feather(len, 26)}" transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(a)})" fill="${fill[0]}" stroke="${line}" stroke-width="1.7" stroke-linejoin="round"/>
           <path d="M10 0 L${f1(len * .85)} 0" transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(a)})" stroke="#8B0F2A" stroke-width="1.6" opacity=".75"/>`;
   }
   for (let i = n - 1; i >= 0; i--) {
@@ -476,23 +476,19 @@ function guardianArm(demon, pts, s, rest = false, noHand = false) {
   const [S, E, R] = pts;
   const sl = lerp(S, E, .5);
   const ang = Math.atan2(R.y - E.y, R.x - E.x) * 180 / Math.PI;
-  return `<path d="${limb(pts)}" fill="url(#skinG)" stroke="${C.outline}" stroke-width="2.2"/>
-    <path d="${limb([{ ...S, w: 24 }, { ...sl, w: 26 }])}" fill="${dress}" stroke="${dl}" stroke-width="2.2"/>
-    <path d="${limb([{ ...lerp(S, sl, .82), w: 25 }, { ...sl, w: 26 }])}" fill="none" stroke="${trim}" stroke-width="2.4"/>
+  return `<path d="${limb(pts)}" fill="url(#skinG)" stroke="${C.outline}" stroke-width="1.7"/>
+    <path d="${limb([{ ...S, w: 24 }, { ...sl, w: 26 }])}" fill="${dress}" stroke="${dl}" stroke-width="1.7"/>
+    <path d="${limb([{ ...lerp(S, sl, .82), w: 25 }, { ...sl, w: 26 }])}" fill="none" stroke="${trim}" stroke-width="1.8"/>
     ${noHand ? "" : rest ? restHand(R.x, R.y) : hand(R.x, R.y, ang, 7.6, -s)}`;
 }
 
 function guardian({ demon = false, reach = false, smileWide = 0, anim = "float" } = {}) {
   const H = demon ? C.demonHair : C.angelHair;
-  const top = GTOP, headY = top - 49;
+  const top = GTOP, headY = top - 82;
   const L = C.outline;
   const dress = demon ? "url(#dressDG)" : "url(#dressG)", trim = demon ? "#8B0F2A" : "#E8C66A", dl = demon ? "#000" : "#9C93C4";
   const o = [];
   o.push(`<ellipse cx="0" cy="${headY + 60}" rx="220" ry="250" fill="url(#${demon ? "demonAura" : "angelAura"})"/>`);
-  if (demon) {
-    o.push(`<g transform="translate(-26 ${top + 14}) scale(.74)">${wing(-1)}</g>`);
-    o.push(`<g transform="translate(26 ${top + 14}) scale(.74)">${wing(1)}</g>`);
-  }
   // cabelo longo de trás com pontas suaves
   const tips = [];
   for (let i = 0; i <= 8; i++) tips.push([80 - i * 20, i % 2 ? 226 : 252]);
@@ -503,19 +499,19 @@ function guardian({ demon = false, reach = false, smileWide = 0, anim = "float" 
   }
   back += ` C-92 160 -82 80 -70 0 Z`;
   o.push(`<g transform="translate(0 ${headY})"><g class="longHair">
-    <path d="${back}" fill="${demon ? "url(#demonTips)" : H.base}" stroke="${H.line}" stroke-width="2.6" stroke-linejoin="round"/>
-    <path d="M-54 60 C-60 120 -58 180 -52 230 M54 60 C60 120 58 180 52 230 M-30 110 C-34 170 -30 210 -26 236 M30 110 C34 170 30 210 26 236 M0 120 C2 170 0 210 2 240" stroke="${H.shade}" stroke-width="2.4" fill="none"/>
+    <path d="${back}" fill="${H.grad}" stroke="${H.line}" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M-54 60 C-60 120 -58 180 -52 230 M54 60 C60 120 58 180 52 230 M-30 110 C-34 170 -30 210 -26 236 M30 110 C34 170 30 210 26 236 M0 120 C2 170 0 210 2 240" stroke="${H.shade}" stroke-width="1.8" fill="none"/>
   </g></g>`);
   // saia
-  o.push(`<path d="M-25 -232 L25 -232 Q62 -120 98 -4 Q0 10 -98 -4 Q-62 -120 -25 -232 Z" fill="${dress}" stroke="${dl}" stroke-width="2.6" stroke-linejoin="round"/>`);
-  o.push(`<path d="M-12 -220 Q-30 -110 -46 -2 M12 -220 Q28 -110 44 0 M0 -222 Q-2 -110 -2 4" stroke="${demon ? "#2A1C2E" : "#D3CCE8"}" stroke-width="2.4" fill="none"/>`);
+  o.push(`<path d="M-25 -232 L25 -232 Q62 -120 98 -4 Q0 10 -98 -4 Q-62 -120 -25 -232 Z" fill="${dress}" stroke="${dl}" stroke-width="2" stroke-linejoin="round"/>`);
+  o.push(`<path d="M-12 -220 Q-30 -110 -46 -2 M12 -220 Q28 -110 44 0 M0 -222 Q-2 -110 -2 4" stroke="${demon ? "#2A1C2E" : "#D3CCE8"}" stroke-width="1.8" fill="none"/>`);
   o.push(`<path d="M-98 -4 Q0 10 98 -4" stroke="${trim}" stroke-width="5" fill="none"/>`);
   o.push(`<path d="M-30 0 Q-30 -10 -18 -10 Q-8 -10 -6 2 Z M30 0 Q30 -10 18 -10 Q8 -10 6 2 Z" fill="${demon ? "#2A1C2E" : "#F1EEFA"}" stroke="${dl}" stroke-width="2"/>`);
   // braços
   if (reach) o.push(guardianArm(demon, guardianArmPts(-1), -1));
   // pescoço + corpete (ombros estreitos, cintura marcada)
-  o.push(`<path d="${limb([{ x: 0, y: top - 26, w: 14 }, { x: 0, y: top + 4, w: 15 }])}" fill="${C.skinShade}" stroke="${L}" stroke-width="2.2"/>`);
-  o.push(`<path d="M-9 ${top} Q0 ${top + 9} 9 ${top} L27 ${top + 3} Q37 ${top + 5} 37 ${top + 16} L33 ${top + 46} Q30 ${top + 62} 25 -228 L-25 -228 Q-30 ${top + 62} -33 ${top + 46} L-37 ${top + 16} Q-37 ${top + 5} -27 ${top + 3} Z" fill="${dress}" stroke="${dl}" stroke-width="2.6" stroke-linejoin="round"/>`);
+  o.push(`<path d="${limb([{ x: 0, y: top - 24, w: 12 }, { x: 0, y: top + 4, w: 13.5 }])}" fill="url(#skinG)" stroke="${L}" stroke-width="1.7"/><path d="M-6 ${top - 14} Q0 ${top - 8} 6 ${top - 14}" stroke="${C.skinShade}" stroke-width="5" fill="none" stroke-linecap="round"/>`);
+  o.push(`<path d="M-9 ${top} Q0 ${top + 9} 9 ${top} L27 ${top + 3} Q37 ${top + 5} 37 ${top + 16} L33 ${top + 46} Q30 ${top + 62} 25 -228 L-25 -228 Q-30 ${top + 62} -33 ${top + 46} L-37 ${top + 16} Q-37 ${top + 5} -27 ${top + 3} Z" fill="${dress}" stroke="${dl}" stroke-width="2" stroke-linejoin="round"/>`);
   o.push(`<path d="M-9 ${top} Q0 ${top + 12} 9 ${top}" fill="none" stroke="${trim}" stroke-width="4"/>`);
   o.push(`<path d="M-27 -230 Q0 -222 27 -230" stroke="${trim}" stroke-width="7" fill="none"/>`);
   o.push(`<path d="M0 -232 l7 5 -7 5 -7 -5z" fill="${trim}" stroke="${dl}" stroke-width="1.4"/>`);
@@ -545,22 +541,22 @@ function girlHead(demon, smileWide) {
   const mouth = demon
     ? `<path d="M${-14 - smileWide} 30 Q0 ${48 + smileWide * .4} ${14 + smileWide} 30 Q0 ${38 + smileWide * .2} ${-14 - smileWide} 30 Z" fill="#3A0008" stroke="#000" stroke-width="2"/>
        <path d="M${-8 - smileWide * .4} 32 l3 7 3 -6.5 Z M${8 + smileWide * .4} 32 l-3 7 -3 -6.5 Z" fill="#fff"/>`
-    : `<path d="M-9 34 Q0 41 9 34" stroke="${L}" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    : `<path d="M-9 34 Q0 41 9 34" stroke="${L}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
        <path d="M-4 37.5 Q0 39.5 4 37.5" stroke="#E07A8A" stroke-width="2" fill="none" stroke-linecap="round"/>`;
   return `
-    ${demon ? `<path d="M-40 -66 Q-58 -102 -44 -126 Q-46 -98 -26 -76 Z M40 -66 Q58 -102 44 -126 Q46 -98 26 -76 Z" fill="#1A0A12" stroke="#000" stroke-width="2.2" stroke-linejoin="round"/>` : ""}
-    <ellipse cx="-55" cy="12" rx="8" ry="11" fill="url(#skinG)" stroke="${L}" stroke-width="2.2"/>
-    <ellipse cx="55" cy="12" rx="8" ry="11" fill="url(#skinG)" stroke="${L}" stroke-width="2.2"/>
-    <path d="${face}" fill="url(#skinG)" stroke="${L}" stroke-width="2.6"/>
+    ${demon ? `<path d="M-40 -66 Q-58 -102 -44 -126 Q-46 -98 -26 -76 Z M40 -66 Q58 -102 44 -126 Q46 -98 26 -76 Z" fill="#1A0A12" stroke="#000" stroke-width="1.7" stroke-linejoin="round"/>` : ""}
+    <ellipse cx="-55" cy="12" rx="8" ry="11" fill="url(#skinG)" stroke="${L}" stroke-width="1.7"/>
+    <ellipse cx="55" cy="12" rx="8" ry="11" fill="url(#skinG)" stroke="${L}" stroke-width="1.7"/>
+    <path d="${face}" fill="url(#skinG)" stroke="${L}" stroke-width="2"/>
     <g clip-path="url(#faceGirl)"><path d="${shadow}" transform="translate(2 9)" fill="${C.skinShade}"/></g>
-    ${demon ? `<path d="M-38 30 Q-24 36 -12 30 M12 30 Q24 36 38 30" stroke="#5A0A2A" stroke-width="2.4" fill="none" opacity=".8"/>`
+    ${demon ? `<path d="M-38 30 Q-24 36 -12 30 M12 30 Q24 36 38 30" stroke="#5A0A2A" stroke-width="1.8" fill="none" opacity=".8"/>`
             : `<ellipse cx="-35" cy="33" rx="10" ry="5" fill="#FFA3B5" opacity=".55"/><ellipse cx="35" cy="33" rx="10" ry="5" fill="#FFA3B5" opacity=".55"/>`}
     <g ${demon ? 'class="eyeGlow"' : ""}>${eye(-24, 14, demon ? "demon" : "angel", -1)}${eye(24, 14, demon ? "demon" : "angel", 1)}</g>
     <path d="M-1 31 Q0 33 1.5 31" stroke="#C98A7A" stroke-width="1.8" fill="none" stroke-linecap="round"/>
     <g transform="translate(0 8)">${mouth}</g>
-    <g class="hairSway">${locks(side, H, demon ? "url(#demonTips)" : H.base)}</g>
+    <g class="hairSway">${locks(side, H)}</g>
     <g class="hairSway">${locks(bangs, H)}</g>
-    <path d="M-48 -62 Q-34 -74 -14 -78 M14 -78 Q34 -74 48 -62" stroke="${H.hi}" stroke-width="5" fill="none" stroke-linecap="round" opacity="${demon ? .45 : .95}"/>
+    ${shine(H, -58, 48)}
     <g fill="none" stroke="${demon ? "#2A0A12" : "#8C82B5"}" stroke-width="2.8" stroke-linecap="round">
       <path d="${demon ? "M-34 -10 Q-24 -14 -13 -7" : "M-34 -14 Q-24 -20 -12 -18"}"/><path d="${demon ? "M34 -10 Q24 -14 13 -7" : "M34 -14 Q24 -20 12 -18"}"/>
     </g>
@@ -636,7 +632,7 @@ function imgProtagonista() {
   ${label(760, 1760, "16 anos", "Partes 4–5 · quarto")}
 
   <g font-family="Trebuchet MS, sans-serif" font-size="20" fill="#E8D9FF">
-    <circle cx="352" cy="1866" r="12" fill="${C.teal}"/><text x="374" y="1873">pulseira teal + topete = assinatura</text>
+    <circle cx="352" cy="1866" r="12" fill="${C.teal}"/><text x="374" y="1873">pulseira teal = assinatura</text>
   </g>`;
 }
 
@@ -673,8 +669,8 @@ function imgCena() {
   const B = AGES[16];
   const boyX = 640, boyBase = 1610, kB = 2.05;
   const angX = 365, angBase = 1520, kA = 2.05;
-  const boyHeadY = (-B.legH - B.torsoH) - 49 * B.hs;
-  const headTop = { x: boyX - 10, y: boyBase + (boyHeadY - 70 * B.hs) * kB };
+  const boyHeadY = (-B.legH - B.torsoH) - 84 * B.hs;
+  const headTop = { x: boyX - 10, y: boyBase + (boyHeadY - 84 * B.hs) * kB };
   const toA = p => ({ x: (p.x - angX) / kA, y: (p.y - angBase) / kA });
   const hT = toA({ x: headTop.x - 18, y: headTop.y + 2 });
   const reachPts = [{ x: 32, y: GTOP + 14, w: 17 }, { x: 62, y: GTOP + 62, w: 14 }, { x: f1(hT.x - 6), y: f1(hT.y + 2), w: 11.5 }];
@@ -698,12 +694,11 @@ function imgCena() {
   <rect x="300" y="250" width="130" height="170" rx="4" fill="#3A2F55" stroke="#4F4475" stroke-width="5" transform="rotate(4 365 335)"/>
   <rect width="1080" height="1920" fill="url(#warm)"/>
 
-  <!-- SOMBRA NA PAREDE: a forma real (chifres e asas negras) -->
+  <!-- SOMBRA NA PAREDE: a forma real (chifres) -->
   <g transform="translate(190 1450) skewX(-8) scale(2.25)" opacity=".72" fill="#05030A">
-    <g transform="translate(-26 -286) scale(.74)">${wing(-1).replace(/fill="#[0-9A-Fa-f]+"/g, 'fill="#05030A"').replace(/stroke="#[0-9A-Fa-f]+"/g, 'stroke="none"')}</g>
-    <g transform="translate(26 -286) scale(.74)">${wing(1).replace(/fill="#[0-9A-Fa-f]+"/g, 'fill="#05030A"').replace(/stroke="#[0-9A-Fa-f]+"/g, 'stroke="none"')}</g>
-    <ellipse cx="0" cy="-352" rx="72" ry="72"/>
-    <path d="M-40 -415 Q-58 -451 -44 -475 Q-46 -447 -26 -425 Z M40 -415 Q58 -451 44 -475 Q46 -447 26 -425 Z"/>
+    <ellipse cx="0" cy="-385" rx="74" ry="74"/>
+    <path d="M-40 -448 Q-60 -486 -44 -512 Q-46 -482 -26 -458 Z M40 -448 Q60 -486 44 -512 Q46 -482 26 -458 Z"/>
+    <path d="M-16 -320 L16 -320 L18 -290 L-18 -290 Z"/>
     <path d="M-70 -350 C-90 -200 -100 -100 -100 -4 L100 -4 C100 -100 90 -200 70 -350 Z"/>
   </g>
 
