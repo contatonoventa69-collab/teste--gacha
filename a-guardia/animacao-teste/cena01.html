@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>A Guardiã — teste 5 s (câmera fluida)</title>
+<style>
+  html, body { margin: 0; background: #000; }
+  svg { display: block; width: 1080px; height: 1920px; }
+  svg * { animation: none !important; } /* render determinístico: tudo é controlado por renderAt(t) */
+</style>
+</head>
+<body>
+<svg id="out" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920"></svg>
+<script src="personagens-lib.js"></script>
+<script>
+/* =====================================================================
+   A GUARDIÃ — abertura 0–5 s, estilo do projeto: câmera fluida,
+   nenhum zoom de impacto. Ver biblioteca/10_RETENCAO_E_NARRATIVA/METODO_ABERTURA_5S.md
+   Mundo: 1080 de largura útil, chão em y=2200, parapeito da varanda em y=960.
+   ===================================================================== */
+const DUR = 5, GROUND = 2200, LEDGE = 960;
+
+/* ---------- utilidades de tempo ---------- */
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const io = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;   // ease in-out cúbica
+const out3 = u => 1 - Math.pow(1 - u, 3);
+const mix = (a, b, u) => a + (b - a) * u;
+
+/* ---------- câmera: spline Catmull-Rom (velocidade contínua = fluidez) ---------- */
+const CAM = [ // t, cx, cy, escala, rotação
+  [0.0, 420, 2010, 1.45, 0],
+  [1.2, 560, 1600, 1.35, 0],
+  [2.0, 790,  990, 1.75, 0],
+  [2.6, 850,  965, 1.85, 6],
+  [3.3, 880, 1420, 1.15, 2],
+  [3.95, 920, 1640, 1.45, 0],
+  [4.5, 925, 1655, 2.0, 0],
+  [5.0, 925, 1632, 2.6, 0],
+];
+function camAt(t) {
+  let i = CAM.findIndex((k, j) => j < CAM.length - 1 && t >= k[0] && t <= CAM[j + 1][0]);
+  if (i < 0) i = t <= 0 ? 0 : CAM.length - 2;
+  const k0 = CAM[Math.max(i - 1, 0)], k1 = CAM[i], k2 = CAM[i + 1], k3 = CAM[Math.min(i + 2, CAM.length - 1)];
+  const u = clamp((t - k1[0]) / (k2[0] - k1[0]));
+  const r = [];
+  for (let c = 1; c <= 4; c++) {
+    // Catmull-Rom não uniforme simplificada (tangentes pelas diferenças vizinhas)
+    const m1 = (k2[c] - k0[c]) / Math.max(1e-6, k2[0] - k0[0]) * (k2[0] - k1[0]);
+    const m2 = (k3[c] - k1[c]) / Math.max(1e-6, k3[0] - k1[0]) * (k2[0] - k1[0]);
+    const u2 = u * u, u3 = u2 * u;
+    r.push((2 * u3 - 3 * u2 + 1) * k1[c] + (u3 - 2 * u2 + u) * m1 + (-2 * u3 + 3 * u2) * k2[c] + (u3 - u2) * m2);
+  }
+  return { cx: r[0], cy: r[1], s: r[2], rot: r[3] };
+}
+
+/* ---------- cenário ---------- */
+function sceneDefs() {
+  return `<defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8EC5F0"/><stop offset=".6" stop-color="#CFE6F7"/><stop offset="1" stop-color="#F7E9D6"/></linearGradient>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6E7D2"/><stop offset="1" stop-color="#EBD3B6"/></linearGradient>
+    <linearGradient id="walk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C9C3BC"/><stop offset="1" stop-color="#A9A39C"/></linearGradient>
+    <linearGradient id="pot" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#D9774A"/><stop offset=".55" stop-color="#C2603A"/><stop offset="1" stop-color="#9E4A2C"/></linearGradient>
+    <radialGradient id="handGlow"><stop offset="0" stop-color="#BFF3FF" stop-opacity=".55"/><stop offset="1" stop-color="#BFF3FF" stop-opacity="0"/></radialGradient>
+    <radialGradient id="vig" r=".75"><stop offset=".55" stop-color="#0A1020" stop-opacity="0"/><stop offset="1" stop-color="#0A1020" stop-opacity=".85"/></radialGradient>
+    <filter id="bCat" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur id="bCatS" stdDeviation="0"/></filter>
+    <filter id="bVase" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur id="bVaseS" stdDeviation="0"/></filter>
+    <filter id="bWall" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur id="bWallS" stdDeviation="0"/></filter>
+    <filter id="bFar"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+  </defs>`;
+}
+
+function far() { // telhados e árvores ao longe (camada de parallax)
+  let s = `<rect x="-800" y="-600" width="2700" height="1100" fill="url(#sky)"/>`;
+  const trees = [[-300, 300, 120], [-60, 280, 150], [180, 310, 110], [1200, 290, 140], [1450, 300, 120], [1700, 280, 150]];
+  for (const [x, y, r] of trees) s += `<circle cx="${x}" cy="${y}" r="${r}" fill="#8DB88A"/><circle cx="${x + r * .6}" cy="${y + 20}" r="${r * .8}" fill="#7DAA7A"/>`;
+  s += `<g fill="#fff" opacity=".85"><ellipse cx="200" cy="80" rx="140" ry="34"/><ellipse cx="260" cy="60" rx="80" ry="40"/><ellipse cx="980" cy="140" rx="160" ry="36"/><ellipse cx="1040" cy="118" rx="90" ry="44"/></g>`;
+  return `<g filter="url(#bFar)">${s}</g>`;
+}
+
+function building() {
+  let s = `<rect x="-600" y="330" width="2300" height="1880" fill="url(#wall)"/>
+    <rect x="-600" y="318" width="2300" height="26" fill="#B98C6A"/>`;
+  // linhas de tijolo suaves
+  for (let y = 380; y < 2180; y += 46) s += `<path d="M-600 ${y} H1700" stroke="#E2C7A6" stroke-width="2"/>`;
+  // janelas do 2º andar (atrás da varanda) e do térreo
+  const win = (x, y, w, h) => `<g><rect x="${x - 10}" y="${y - 10}" width="${w + 20}" height="${h + 20}" rx="6" fill="#B98C6A"/>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#7FB2D9"/><path d="M${x + w / 2} ${y} V${y + h} M${x} ${y + h * .45} H${x + w}" stroke="#F6E7D2" stroke-width="8"/>
+    <path d="M${x + 14} ${y + 16} l40 0" stroke="#fff" stroke-width="6" opacity=".6" stroke-linecap="round"/></g>`;
+  s += win(-280, 560, 200, 260) + win(1260, 560, 200, 260);
+  s += `<rect x="540" y="560" width="300" height="400" rx="8" fill="#B98C6A"/><rect x="556" y="576" width="268" height="384" rx="4" fill="#6E9BC2"/>
+        <path d="M690 576 V960" stroke="#F6E7D2" stroke-width="8"/>`; // porta da varanda
+  s += win(-260, 1560, 220, 300) + win(1180, 1560, 220, 300);
+  s += `<rect x="440" y="1620" width="230" height="580" rx="10" fill="#8A5A3C"/><circle cx="640" cy="1920" r="10" fill="#E8C66A"/>`; // porta térrea
+  // varanda: laje e parapeito
+  s += `<rect x="400" y="1075" width="560" height="34" fill="#C9B49A"/>
+        <rect x="420" y="${LEDGE}" width="520" height="118" fill="#EAD9C2" stroke="#B98C6A" stroke-width="4"/>
+        <rect x="408" y="${LEDGE - 14}" width="544" height="18" rx="4" fill="#D9C2A6" stroke="#B98C6A" stroke-width="3"/>
+        <path d="M470 ${LEDGE + 30} h420 M470 ${LEDGE + 70} h420" stroke="#D6C0A4" stroke-width="3"/>`;
+  return s;
+}
+
+function street() {
+  return `<rect x="-800" y="${GROUND}" width="2700" height="900" fill="url(#walk)"/>
+    <path d="M-800 ${GROUND} H1900" stroke="#8E8780" stroke-width="6"/>
+    ${Array.from({ length: 30 }, (_, i) => `<path d="M${-800 + i * 110} ${GROUND} l-60 800" stroke="#9A948D" stroke-width="3"/>`).join("")}`;
+}
+
+/* ---------- gato (de frente para a esquerda, olhando o "vazio") ---------- */
+function cat() {
+  const L = "#3A2A2A";
+  return `<g id="catBody">
+    <path id="catTail" d="M40 -20 C90 -30 110 -70 95 -105" stroke="#E8A35C" stroke-width="16" fill="none" stroke-linecap="round"/>
+    <path id="catTailL" d="M40 -20 C90 -30 110 -70 95 -105" stroke="${L}" stroke-width="2" fill="none" opacity="0"/>
+    <ellipse cx="10" cy="-38" rx="52" ry="40" fill="#F0B26E" stroke="${L}" stroke-width="3"/>
+    <path d="M-10 -10 q0 10 -4 12 M20 -8 q0 10 4 10" stroke="${L}" stroke-width="3" fill="none"/>
+    <g id="catHead" transform="translate(-28 -88)">
+      <g id="earL" transform="translate(-22 -26)"><g id="earLr"><path d="M-14 4 L-6 -34 L14 -2 Z" fill="#F0B26E" stroke="${L}" stroke-width="3" stroke-linejoin="round"/><path d="M-7 -2 L-4 -22 L6 -4 Z" fill="#F7C9C1"/></g></g>
+      <g id="earR" transform="translate(22 -26)"><g id="earRr"><path d="M14 4 L6 -34 L-14 -2 Z" fill="#F0B26E" stroke="${L}" stroke-width="3" stroke-linejoin="round"/><path d="M7 -2 L4 -22 L-6 -4 Z" fill="#F7C9C1"/></g></g>
+      <ellipse cx="0" cy="0" rx="44" ry="38" fill="#F0B26E" stroke="${L}" stroke-width="3"/>
+      <path d="M-30 -20 q8 -6 16 0 M14 -22 q8 -6 16 0" stroke="#D98E4A" stroke-width="5" fill="none" stroke-linecap="round"/>
+      ${[-16, 16].map(x => `<g transform="translate(${x} 2)"><ellipse rx="11" ry="12" fill="#FFF7D6" stroke="${L}" stroke-width="2"/>
+        <ellipse class="pupil" cx="-3" rx="5" ry="9" fill="#1A1208"/><circle cx="-6" cy="-5" r="2.6" fill="#fff"/></g>`).join("")}
+      <path d="M-4 14 l4 4 l4 -4 Z" fill="#E07A8A"/>
+      <path d="M0 18 q-6 6 -12 2 M0 18 q6 6 12 2" stroke="${L}" stroke-width="2" fill="none"/>
+      <path d="M-26 12 h-22 M-26 18 l-20 6 M26 12 h22 M26 18 l20 6" stroke="${L}" stroke-width="1.6" opacity=".6"/>
+    </g>
+  </g>`;
+}
+
+/* ---------- vaso com 3 flores; a do meio é a que morre ---------- */
+function vase() {
+  const flower = (id, x, y, c, stem) => `<g id="${id}">
+    <path id="${id}Stem" d="${stem}" stroke="#4E8A43" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <path d="M${x - 2} ${y + 30} q-16 -6 -20 -18 q14 2 20 14" fill="#5E9E52"/>
+    <g id="${id}Head" transform="translate(${x} ${y})">
+      ${[0, 72, 144, 216, 288].map((a, i) => `<ellipse class="petal" data-i="${i}" cx="0" cy="-13" rx="9" ry="14" transform="rotate(${a})" fill="${c}" stroke="#B0566A" stroke-width="1.5"/>`).join("")}
+      <circle r="7" fill="#F5C842"/>
+    </g></g>`;
+  return `<g id="vaseG">
+    ${flower("fl1", -26, -128, "#FFB3C7", "M-8 -60 Q-20 -100 -26 -128")}
+    ${flower("fl3", 30, -122, "#FFD1E0", "M8 -60 Q26 -96 30 -122")}
+    ${flower("fl2", 2, -150, "#FF8FB1", "M0 -60 Q4 -110 2 -150")}
+    <path id="darkLine" d="M2 -150 Q4 -110 0 -60" stroke="#1A0F1F" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100" opacity="0"/>
+    <path d="M-42 -66 L42 -66 L32 0 L-32 0 Z" fill="url(#pot)" stroke="#6E2F1A" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="-48" y="-78" width="96" height="16" rx="4" fill="#D9774A" stroke="#6E2F1A" stroke-width="3"/>
+    <path d="M-30 -52 l6 40" stroke="#fff" stroke-width="5" opacity=".35" stroke-linecap="round"/>
+  </g>`;
+}
+
+/* ---------- montagem ---------- */
+const svg = document.getElementById("out");
+svg.innerHTML = `${defs()}${sceneDefs()}
+  <g id="cam">
+    <g id="farL">${far()}</g>
+    <g id="wallL" filter="url(#bWall)">${building()}</g>
+    <g id="catW" filter="url(#bCat)"><g id="catT">${cat()}</g></g>
+    <g id="streetL">${street()}</g>
+    <ellipse id="boyShadow" cx="0" cy="${GROUND + 4}" rx="80" ry="13" fill="#000" opacity=".22"/>
+    <g id="boyT"><g id="boyBob">${boy({ ...AGES[7], outfit: OUTFITS.p1, head: { eyes: "kid", brows: "neutral", mouth: "smile", blush: .5 } })}</g></g>
+    <g id="handT" opacity="0">
+      <circle r="150" cy="-60" fill="url(#handGlow)" filter="url(#soft)"/>
+      <g transform="rotate(-8) scale(.62)">${ghostHand()}</g>
+    </g>
+    <g id="vaseW" filter="url(#bVase)"><g id="vaseT">${vase()}</g></g>
+    <g id="petalFall" opacity="0"><ellipse rx="9" ry="14" fill="#B9A0A6" stroke="#7A6066" stroke-width="1.5"/></g>
+  </g>
+  <rect id="slowmo" width="1080" height="1920" fill="#14203A" opacity="0"/>
+  <rect id="vigR" width="1080" height="1920" fill="url(#vig)" opacity=".35"/>
+  <g id="title" opacity="0" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif">
+    <text x="540" y="380" font-size="84" font-weight="700" fill="#FFF8EE" letter-spacing="12" style="paint-order:stroke" stroke="#3A2A2A" stroke-width="10" stroke-linejoin="round">7 ANOS</text>
+  </g>`;
+
+const $ = id => document.getElementById(id);
+const PETAL_LIVE = "#FF8FB1", PETAL_DEAD = "#8E7A72";
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const lerpColor = (a, b, u) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(mix(v, B[i], u))).join(",")})`; };
+
+/* posição do vaso (base) e rotação ao longo do tempo */
+function vaseAt(t) {
+  let x = 900, y = LEDGE - 14, r = 0;
+  const tip = seg(t, 2.6, 2.9), f1 = seg(t, 2.9, 3.4), f2 = seg(t, 3.4, 3.95);
+  if (t >= 2.6) { r = 25 * io(tip); x = 900 + 22 * io(tip); }
+  if (t >= 2.9) { y = LEDGE - 14 + 480 * f1 * f1; x = 922 + 6 * f1; r = 25 + 35 * f1; }
+  if (t >= 3.4) { y = LEDGE - 14 + 480 + 274 * out3(f2); x = 928 + 4 * out3(f2); r = 60 + 15 * out3(f2); }
+  if (t >= 3.95) { // a mão endireita o vaso e o mantém flutuando
+    const g = io(seg(t, 3.95, 4.45));
+    r = mix(75, 6, g); y = 1700 - 14 * g + Math.sin((t - 3.95) * 3) * 3; x = 932 - 6 * g;
+  }
+  return { x, y, r };
+}
+
+window.renderAt = function (t) {
+  t = clamp(t, 0, DUR);
+  // câmera
+  const c = camAt(t);
+  $("cam").setAttribute("transform", `translate(540 960) rotate(${c.rot}) scale(${c.s}) translate(${-c.cx} ${-c.cy})`);
+  // parallax: o fundo distante anda ~40% da câmera
+  $("farL").setAttribute("transform", `translate(${(c.cx - 540) * .4} ${(c.cy - 1500) * .4})`);
+  // profundidade de campo: parede um pouco desfocada quando a câmera está bem próxima
+  $("bWallS").setAttribute("stdDeviation", clamp((c.s - 1.6) * 3, 0, 2.2).toFixed(2));
+
+  // menino andando (desliza + balanço), anda até ficar sob o vaso
+  const bx = 380 + 140 * Math.min(t, 3.95) + 18 * clamp(t - 3.95, 0, 1);
+  const step = Math.abs(Math.sin(t * Math.PI * 2.6));
+  $("boyT").setAttribute("transform", `translate(${bx} ${GROUND}) scale(1.25)`);
+  $("boyBob").setAttribute("transform", `translate(0 ${(-step * 6).toFixed(2)}) rotate(${(Math.sin(t * Math.PI * 2.6) * 1.2).toFixed(2)})`);
+  $("boyShadow").setAttribute("cx", bx);
+
+  // gato: percebe o invisível, abaixa as orelhas, pupilas contraem, recua até o vaso
+  const notice = io(seg(t, 1.5, 1.9)), back = io(seg(t, 2.05, 2.55));
+  $("catT").setAttribute("transform", `translate(${780 + 42 * back} ${LEDGE - 14}) scale(1, ${1 - .07 * back})`);
+  $("earLr").setAttribute("transform", `rotate(${-38 * notice})`);
+  $("earRr").setAttribute("transform", `rotate(${38 * notice})`);
+  document.querySelectorAll(".pupil").forEach(p => { p.setAttribute("rx", (5 - 2.6 * notice).toFixed(2)); p.setAttribute("ry", (9 - 3 * notice).toFixed(2)); p.setAttribute("cx", (-3 - 3 * notice).toFixed(2)); });
+  const tail = io(seg(t, 2.35, 2.62)); // o rabo varre para o lado do vaso
+  const td = `M40 -20 C${90 + 30 * tail} ${-30 + 10 * tail} ${110 + 40 * tail} ${-70 + 40 * tail} ${95 + 60 * tail} ${-105 + 70 * tail}`;
+  $("catTail").setAttribute("d", td);
+
+  // rack focus gato -> vaso
+  const k = io(seg(t, 2.25, 2.75));
+  $("bCatS").setAttribute("stdDeviation", (5 * k).toFixed(2));
+  $("bVaseS").setAttribute("stdDeviation", (t < 2.9 ? 3 * (1 - k) : 0).toFixed(2));
+
+  // vaso
+  const v = vaseAt(t);
+  $("vaseT").setAttribute("transform", `translate(${v.x.toFixed(1)} ${v.y.toFixed(1)}) rotate(${v.r.toFixed(2)} ${v.r > 0 && t < 3.95 ? 40 : 0} 0)`);
+
+  // câmera lenta (3,2–4,2 s): leve escurecimento azulado
+  const slow = t < 3.7 ? io(seg(t, 3.2, 3.55)) : 1 - io(seg(t, 3.95, 4.35));
+  $("slowmo").setAttribute("opacity", (.16 * slow).toFixed(3));
+  $("vigR").setAttribute("opacity", (.35 + .3 * slow).toFixed(3));
+
+  // a mão translúcida: surge suave e encontra o vaso
+  const h = io(seg(t, 3.5, 3.95));
+  $("handT").setAttribute("opacity", h.toFixed(3));
+  const hx = mix(v.x + 120, v.x + 12, h), hy = mix(v.y + 150, v.y + 70, h);
+  $("handT").setAttribute("transform", `translate(${hx.toFixed(1)} ${hy.toFixed(1)})`);
+
+  // a linha escura desce pelo caule da flor do meio; pétalas perdem a cor; uma cai
+  const line = io(seg(t, 4.3, 4.72));
+  $("darkLine").setAttribute("opacity", t > 4.28 ? .95 : 0);
+  $("darkLine").setAttribute("stroke-dashoffset", (100 - 100 * line).toFixed(1));
+  const die = io(seg(t, 4.55, 5.0));
+  document.querySelectorAll("#fl2Head .petal").forEach(p => p.setAttribute("fill", lerpColor(PETAL_LIVE, PETAL_DEAD, die)));
+  $("fl2Head").setAttribute("transform", `translate(2 -150) rotate(${12 * die}) scale(${1 - .12 * die})`);
+  const pf = seg(t, 4.72, 5.0);
+  document.querySelector('#fl2Head .petal[data-i="2"]').setAttribute("opacity", t > 4.72 ? 0 : 1);
+  const pr = v.r * Math.PI / 180;
+  const px0 = v.x + 2 * Math.cos(pr) - (-150) * Math.sin(pr), py0 = v.y + 2 * Math.sin(pr) + (-150) * Math.cos(pr);
+  $("petalFall").setAttribute("opacity", t > 4.72 ? 1 - pf * .2 : 0);
+  $("petalFall").setAttribute("transform", `translate(${(px0 + 10 + 30 * pf).toFixed(1)} ${(py0 + 6 + 70 * pf * pf + 20 * pf).toFixed(1)}) rotate(${140 + 200 * pf})`);
+
+  // cartela de idade (zona de título)
+  const ti = t < 1 ? io(seg(t, .15, .55)) : 1 - io(seg(t, 1.15, 1.5));
+  $("title").setAttribute("opacity", ti.toFixed(3));
+};
+renderAt(0);
+</script>
+</body>
+</html>
