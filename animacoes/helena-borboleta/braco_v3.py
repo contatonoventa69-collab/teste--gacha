@@ -17,7 +17,7 @@ WR = (129.5, 506.0)         # punho
 R_S, R_E, R_W = 13.4, 11.6, 10.2
 
 POSE = {"l": {}, "r": {}}   # a3 (graus), curl 0..1, spread 0..1, thumb 0..1
-DEF = dict(a3=0.0, curl=0.55, spread=0.25, thumb=0.35)
+DEF = dict(a3=-2.0, curl=0.5, spread=0.2, thumb=0.3)
 
 def _rot(q, c, a):
     a = math.radians(a); x, y = q[0]-c[0], q[1]-c[1]
@@ -30,11 +30,14 @@ def _cap(p, q, r0, r1):
             f"L{d[0]:.1f} {d[1]:.1f} A{r0} {r0} 0 0 0 {a[0]:.1f} {a[1]:.1f}Z")
 
 def _finger(base, ang, l1, l2, w, curl):
-    """dedo em 2 falanges; devolve (formas, ponta). ang em graus (90 = para baixo)."""
-    a1 = ang + 30*curl; a2 = a1 + 62*curl
+    """dedo em 2 falanges visto DE FRENTE: fechar a mão encurta o dedo (ele dobra para dentro da palma),
+    em vez de entortar para o lado. ang em graus (90 = para baixo)."""
+    a1 = ang + 6*curl; a2 = a1 + 10*curl
+    l1 *= 1 - 0.30*curl; l2 *= 1 - 0.80*curl
     k = (base[0]+l1*math.cos(math.radians(a1)), base[1]+l1*math.sin(math.radians(a1)))
     t = (k[0]+l2*math.cos(math.radians(a2)), k[1]+l2*math.sin(math.radians(a2)))
-    return [_cap(base, k, w/2, w/2*0.96), _cap(k, t, w/2*0.96, w/2*0.86), ("c", k, w/2*0.96)], t
+    w2 = w*(1+0.08*curl)      # dedo dobrado parece um pouco mais largo (a falange vista de frente)
+    return [_cap(base, k, w2/2, w2/2*0.96), _cap(k, t, w2/2*0.96, w2/2*0.88), ("c", k, w2/2*0.96)], t
 
 def hand(skin, pose):
     """mão no espaço local: punho em WR, apontando para baixo (+y). Contorno único (passe de contorno + passe de cor)."""
@@ -50,8 +53,8 @@ def hand(skin, pose):
         ang = 90 + (1.5-i)*6.5*spread
         f, tip = _finger((px+dx*(1+0.14*spread), py+23), ang, l1, l2, w, curl*(1-0.1*i))
         shapes += f; tips.append(tip)
-    tb = (px+12, py+8); ta = 68 - 52*thumb
-    ft, _ = _finger(tb, ta, 8.5, 6.5, 8.0, 0.3*(1-thumb))
+    tb = (px+12, py+8); ta = 72 - 40*thumb
+    ft, _ = _finger(tb, ta, 8.5, 6.5, 8.0, 0.4*(1-thumb))
     shapes += ft
     def draw(fill, stroke, sw):
         o = ""

@@ -10,7 +10,7 @@ import braco_v3 as B3; B3.install()          # braço redesenhado: ombro → cot
 import lshots as L
 import cenas_c as CC
 import armfix
-A1, A2 = armfix.ik("r", (355, 385), -1)   # pose final por IK: cotovelo junto ao corpo, antebraço oferecendo a mão
+A1, A2 = armfix.ik("r", (395, 430), -1)   # pose final por IK: braço aberto para o lado, antebraço quase reto, mão oferecida
 A3 = 200 - 92 - A1 - A2                   # punho: dedos para fora e para cima (palma para cima)
 
 W, H, FPS, DUR = 1080, 1920, 30, 5.0
@@ -44,18 +44,18 @@ def arms(t, ph, walking):
     """ação sobreposta: ombro lidera, cotovelo atrasa, punho atrasa mais, dedos por último."""
     # --- braço direito (o que recebe a borboleta)
     if walking:   # balanço natural ao andar, punho atrasado em relação ao braço
-        r1, r2 = 10 + 9*math.sin(ph), -18 - 7*max(0, math.sin(ph))
-        r3, curl, spread, thumb = 6 + 9*math.sin(ph - 0.7), 0.55, 0.2, 0.3
+        r1, r2 = 4 + 8*math.sin(ph), -6 - 6*max(0, math.sin(ph))
+        r3, curl, spread, thumb = -2 + 3*math.sin(ph - 0.7), 0.5, 0.2, 0.3
     else:
         st = seg(t, 2.45, 2.95)            # ao parar, o braço assenta com uma pequena oscilação
-        r1 = 8 + 2.5*math.exp(-6*(t-2.45))*math.cos(14*(t-2.45)); r2 = -14; r3, curl, spread, thumb = 6, 0.55, 0.2, 0.3
+        r1 = 4 + 2.5*math.exp(-6*(t-2.45))*math.cos(14*(t-2.45)); r2 = -6; r3, curl, spread, thumb = -2, 0.5, 0.2, 0.3
         if t >= 3.0:
             u1 = back(seg(t, 3.0, 3.7)); u2 = back(seg(t, 3.08, 3.85), 1.1); u3 = eio(seg(t, 3.25, 4.05))
-            r1 = mix(8, A1, u1)                                    # o ombro lidera
-            r2 = mix(-14, A2, u2)                                  # o cotovelo vem logo atrás, com leve ultrapassagem
-            r3 = mix(6, A3, u3) - 28*bump(t, 3.05, 3.6)            # a mão "arrasta" atrás do antebraço e depois vira a palma
+            r1 = mix(4, A1, u1)                                    # o ombro lidera
+            r2 = mix(-6, A2, u2)                                  # o cotovelo vem logo atrás, com leve ultrapassagem
+            r3 = mix(-2, A3, u3) - 18*bump(t, 3.05, 3.6)            # a mão "arrasta" atrás do antebraço e depois vira a palma
             o = eio(seg(t, 3.5, 4.0))                              # dedos se abrem para receber
-            curl, spread, thumb = mix(0.55, 0.08, o), mix(0.2, 0.85, o), mix(0.3, 0.85, o)
+            curl, spread, thumb = mix(0.5, 0.05, o), mix(0.2, 0.8, o), mix(0.3, 0.85, o)
         if t >= 4.15:                                              # a borboleta pousa: a mão cede um pouco e se fecha em concha
             d = t - 4.15
             r2 -= 4.0*math.exp(-5*d)*math.sin(9*d) - 1.0*math.sin(2.2*d)   # cede ao peso e flutua
@@ -63,13 +63,13 @@ def arms(t, ph, walking):
             c = eio(seg(t, 4.2, 4.8)); curl, spread = mix(0.08, 0.24, c), mix(0.85, 0.6, c)
     # --- braço esquerdo: balança ao andar; na surpresa leva a mão ao peito, depois relaxa um pouco
     if walking:
-        l1, l2, l3 = 6 - 9*math.sin(ph), -14 - 7*max(0, -math.sin(ph)), 6 - 9*math.sin(ph - 0.7)
+        l1, l2, l3 = 4 - 8*math.sin(ph), -6 - 6*max(0, -math.sin(ph)), -2 - 3*math.sin(ph - 0.7)
     else:
         h = eio(seg(t, 3.15, 3.75)) * (1 - 0.35*eio(seg(t, 4.3, 4.9)))
-        l1 = mix(6, 26, h) + 2*math.exp(-6*max(0, t-2.45))*math.cos(14*(t-2.45))
-        l2, l3 = mix(-12, -104, h), mix(4, -18, h)
+        l1 = mix(4, 18, h) + 2*math.exp(-6*max(0, t-2.45))*math.cos(14*(t-2.45))
+        l2, l3 = mix(-6, -80, h), mix(-2, -8, h)
     B3.POSE["r"] = dict(a3=r3, curl=curl, spread=spread, thumb=thumb)
-    B3.POSE["l"] = dict(a3=l3, curl=mix(0.55, 0.35, seg(t, 3.15, 3.7)), spread=0.25, thumb=0.35)
+    B3.POSE["l"] = dict(a3=l3, curl=mix(0.5, 0.35, seg(t, 3.15, 3.7)), spread=0.2, thumb=0.3)
     return (r1, r2), (l1, l2)
 
 def helena(t):
