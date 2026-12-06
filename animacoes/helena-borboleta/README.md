@@ -19,3 +19,9 @@ Animação do braço que recebe a borboleta (ação sobreposta):
 - os **dedos se abrem** por último; quando a borboleta pousa, a mão **cede ao peso**, oscila e se fecha em concha;
 - a pose final é calculada por IK: cotovelo junto ao corpo e mão oferecida;
 - o outro braço **balança ao andar** e, na surpresa, a **mão vai ao peito**.
+
+## Correções de movimento (caminhada de saia e braços)
+- **Caminhada para personagem de saia** (`body_walk` em `cena.py`): a caminhada da base (`actors.articulate`) corta o corpo no quadril e gira cada metade, o que reparte a saia como se fosse calça. Agora a saia fica inteira e só os pés (canela e bota) se alternam por baixo dela. O corpo sobe um pouco na passagem e tem um gingado leve.
+- **Um braço só, preso ao tronco:** antes o braço direito era desenhado duas vezes, uma no corpo e outra por cima (`front_arm`). A cópia de cima não acompanhava o sobe e desce, por isso parecia sobreposta e a mão "flutuava". Agora o corpo é gerado sem braços, os dois braços são desenhados uma vez dentro do mesmo grupo do tronco, e o ponto da mão (onde a borboleta pousa) segue esse mesmo movimento.
+- **Sem trocas bruscas:** o balanço dos braços e dos pés tem uma intensidade (`walk_amp`) que entra e sai suavemente, sem pular de pose quando ela para.
+- **Mão esquerda ao peito** com pose calculada por IK.

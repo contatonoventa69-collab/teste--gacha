@@ -8,6 +8,7 @@ sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), BASE, os.path.join(B
 import pers_n, pers_nina, pers_caio, pers_lucia, pers_mina_n, pers_val, pers_kenzo, pers_trio, pers_rock, pers_vovo, pers_cav  # registra o elenco
 import braco_v3 as B3; B3.install()          # braço redesenhado: ombro → cotovelo → punho → dedos
 import lshots as L
+import pers_mina as PM
 import cenas_c as CC
 import armfix
 A1, A2 = armfix.ik("r", (395, 430), -1)   # pose final por IK: braço aberto para o lado, antebraço quase reto, mão oferecida
@@ -40,51 +41,87 @@ def back(u, k=1.25):                     # ease-out com leve ultrapassagem (over
     u = clamp(u) - 1; return 1 + u*u*((k+1)*u + k)
 bump = lambda t, a, b: math.sin(math.pi*seg(t, a, b)) if a < t < b else 0.0
 
-def arms(t, ph, walking):
-    """ação sobreposta: ombro lidera, cotovelo atrasa, punho atrasa mais, dedos por último."""
+def walk_amp(t):
+    """intensidade da passada: entra rápido, sai suave quando ela para (sem saltos de pose)"""
+    return eio(seg(t, 0.0, 0.3)) * (1 - eio(seg(t, 1.75, 2.5)))
+
+def arms(t, ph, A):
+    """ação sobreposta: ombro lidera, cotovelo atrasa, punho atrasa mais, dedos por último.
+    A = intensidade da caminhada (0..1): o balanço some aos poucos, sem trocar de pose de repente."""
+    s, c = math.sin(ph), math.sin(ph - 0.7)
     # --- braço direito (o que recebe a borboleta)
-    if walking:   # balanço natural ao andar, punho atrasado em relação ao braço
-        r1, r2 = 4 + 8*math.sin(ph), -6 - 6*max(0, math.sin(ph))
-        r3, curl, spread, thumb = -2 + 3*math.sin(ph - 0.7), 0.5, 0.2, 0.3
-    else:
-        st = seg(t, 2.45, 2.95)            # ao parar, o braço assenta com uma pequena oscilação
-        r1 = 4 + 2.5*math.exp(-6*(t-2.45))*math.cos(14*(t-2.45)); r2 = -6; r3, curl, spread, thumb = -2, 0.5, 0.2, 0.3
-        if t >= 3.0:
-            u1 = back(seg(t, 3.0, 3.7)); u2 = back(seg(t, 3.08, 3.85), 1.1); u3 = eio(seg(t, 3.25, 4.05))
-            r1 = mix(4, A1, u1)                                    # o ombro lidera
-            r2 = mix(-6, A2, u2)                                  # o cotovelo vem logo atrás, com leve ultrapassagem
-            r3 = mix(-2, A3, u3) - 18*bump(t, 3.05, 3.6)            # a mão "arrasta" atrás do antebraço e depois vira a palma
-            o = eio(seg(t, 3.5, 4.0))                              # dedos se abrem para receber
-            curl, spread, thumb = mix(0.5, 0.05, o), mix(0.2, 0.8, o), mix(0.3, 0.85, o)
-        if t >= 4.15:                                              # a borboleta pousa: a mão cede um pouco e se fecha em concha
-            d = t - 4.15
-            r2 -= 4.0*math.exp(-5*d)*math.sin(9*d) - 1.0*math.sin(2.2*d)   # cede ao peso e flutua
-            r3 += 5*math.exp(-5*d)*math.sin(9*d)
-            c = eio(seg(t, 4.2, 4.8)); curl, spread = mix(0.08, 0.24, c), mix(0.85, 0.6, c)
-    # --- braço esquerdo: balança ao andar; na surpresa leva a mão ao peito, depois relaxa um pouco
-    if walking:
-        l1, l2, l3 = 4 - 8*math.sin(ph), -6 - 6*max(0, -math.sin(ph)), -2 - 3*math.sin(ph - 0.7)
-    else:
-        h = eio(seg(t, 3.15, 3.75)) * (1 - 0.35*eio(seg(t, 4.3, 4.9)))
-        l1 = mix(4, 18, h) + 2*math.exp(-6*max(0, t-2.45))*math.cos(14*(t-2.45))
-        l2, l3 = mix(-6, -80, h), mix(-2, -8, h)
+    r1, r2, r3 = 4 + 7*A*s, -6 - 5*A*max(0, s), -2 + 3*A*c
+    curl, spread, thumb = 0.5, 0.2, 0.3
+    if t >= 3.0:
+        u1 = back(seg(t, 3.0, 3.7)); u2 = back(seg(t, 3.08, 3.85), 1.1); u3 = eio(seg(t, 3.25, 4.05))
+        r1 = mix(4, A1, u1)                                    # o ombro lidera
+        r2 = mix(-6, A2, u2)                                  # o cotovelo vem logo atrás, com leve ultrapassagem
+        r3 = mix(-2, A3, u3) - 14*bump(t, 3.05, 3.6)            # a mão "arrasta" atrás do antebraço e depois vira a palma
+        o = eio(seg(t, 3.5, 4.0))                              # dedos se abrem para receber
+        curl, spread, thumb = mix(0.5, 0.05, o), mix(0.2, 0.8, o), mix(0.3, 0.85, o)
+    if t >= 4.15:                                              # a borboleta pousa: a mão cede um pouco e se fecha em concha
+        d = t - 4.15
+        r2 -= 3.0*math.exp(-5*d)*math.sin(9*d)
+        r3 += 4*math.exp(-5*d)*math.sin(9*d)
+        k = eio(seg(t, 4.2, 4.8)); curl, spread = mix(0.05, 0.24, k), mix(0.8, 0.6, k)
+    # --- braço esquerdo: balança ao andar (oposto ao direito); na surpresa leva a mão ao peito
+    h = eio(seg(t, 3.15, 3.75)) * (1 - 0.35*eio(seg(t, 4.3, 4.9)))
+    l1 = mix(4 - 7*A*s, 32, h)
+    l2 = mix(-6 - 5*A*max(0, -s), -116, h)
+    l3 = mix(-2 - 3*A*c, 4, h)
     B3.POSE["r"] = dict(a3=r3, curl=curl, spread=spread, thumb=thumb)
     B3.POSE["l"] = dict(a3=l3, curl=mix(0.5, 0.35, seg(t, 3.15, 3.7)), spread=0.2, thumb=0.3)
     return (r1, r2), (l1, l2)
 
+# ---------------------------------------------------------------- caminhada para personagem de SAIA
+# A caminhada da base (actors.articulate) corta o corpo no quadril e gira cada metade: com saia longa isso
+# "reparte" o vestido como se fosse calça. Aqui a saia fica inteira e só os pés (canela + bota) passam por baixo.
+SKIRT = ("M150 486 L250 486 C266 540 280 610 292 680 Q272 690 252 684 Q234 694 216 686 Q200 694 184 686 "
+         "Q166 694 148 684 Q128 690 108 680 C120 610 134 540 150 486Z")
+PIV = (200, 560)          # pivô do balanço do tronco (quadril)
+def body_walk(b, arms_svg, ph, A, k):
+    lL, lR = A*max(0, math.sin(ph)), A*max(0, -math.sin(ph))           # qual pé está no ar
+    bob = -5*A*abs(math.sin(ph))                                         # o corpo sobe na passagem
+    tilt = 1.2*A*math.sin(ph)                                            # leve gingado
+    o = (f'<defs><clipPath id="{k}m"><rect x="-500" y="-900" width="1400" height="1500"/><path d="{SKIRT}"/></clipPath>'
+         f'<clipPath id="{k}l"><rect x="-500" y="600" width="700" height="600"/></clipPath>'
+         f'<clipPath id="{k}r"><rect x="200" y="600" width="700" height="600"/></clipPath></defs>')
+    # pés por baixo da saia: o pé no ar sobe e avança um pouco, o pé de apoio fica no chão
+    for side, l in (("l", lL), ("r", lR)):
+        o += f'<g transform="translate({4*l:.1f},{-16*l:.1f})"><g clip-path="url(#{k}{side})">{b}</g></g>'
+    up = f'<g clip-path="url(#{k}m)">{b}</g>{arms_svg}'
+    o += f'<g transform="translate(0,{bob:.2f}) rotate({tilt:.2f} {PIV[0]} {PIV[1]})">{up}</g>'
+    return o, (bob, tilt)
+
+def body_pt(p, bob, tilt):
+    a = math.radians(tilt); x, y = p[0]-PIV[0], p[1]-PIV[1]
+    return (PIV[0] + x*math.cos(a) - y*math.sin(a), PIV[1] + x*math.sin(a) + y*math.cos(a) + bob)
+
 def helena(t):
     w = eio(seg(t, 0.0, 2.5))                         # anda e desacelera até parar
     x = mix(X0, X1, w)
-    ph = 2 * math.pi * 1.05 * (t if t < 2.5 else 2.5) * (1 - 0.6 * seg(t, 1.9, 2.5))
-    walking = t < 2.45
-    ar, al = arms(t, ph, walking)
+    ph = 2 * math.pi * 1.05 * t
+    A = walk_amp(t)
+    ar, al = arms(t, ph, A)
     if t < 2.1: expr = "sorriso"
     elif t < 3.2: expr = "curioso"
     elif t < 4.15: expr = "admirado"
     else: expr = "sorrindo"
-    kw = dict(walkph=ph) if walking else {}
-    fig = L.FIG("helena", expr, x, Y, S, ar=ar, al=al, T=t + 0.3, front_arm="r", **kw)
-    hx, hy = L.hand_pt("r", ar, x, Y, S, False, "helena")
+    T = t + 0.3
+    kw = {"closed": True} if L.blink(T) else {}
+    sl, cf, sk = L.SLEEVES["helena"]
+    # corpo SEM braços (cada braço é desenhado uma vez só, por cima, preso ao mesmo tronco)
+    d, b = PM.FN["helena"](expr, pose=dict(back=lambda C_: "", front=lambda C_: ""), **kw)
+    L.DEFS.append(d)
+    armL, _ = B3.arm("l", al[0], al[1], sl, cf, sk)
+    armR, pr = B3.arm("r", ar[0], ar[1], sl, cf, sk)
+    body, (bob, tilt) = body_walk(b, armL + armR, ph, A, f"hw{int(t*1000)}")
+    sy = 1 + 0.012*math.sin(T*3.2 + x*0.01)          # respiração (igual à base)
+    fig = f'<ellipse cx="{x:.0f}" cy="{Y-4:.0f}" rx="{120*S:.0f}" ry="{16*S:.0f}" fill="#000" opacity="0.18"/>'
+    inner = f'<g transform="translate({x:.1f},{Y:.1f}) scale({S:.4f},{S*sy:.4f}) translate(-200,-806)">{body}</g>'
+    fig += f'<g filter="url(#olf)">{inner}</g>' if L.OUTLINE[0] else inner
+    px, py = body_pt(pr, bob, tilt)                   # palma no mundo, acompanhando o sobe-e-desce do corpo
+    hx, hy = x + (px-200)*S, Y + (py-806)*S*sy
     return fig, (hx, hy - 10*S), x
 
 # ---------------------------------------------------------------- borboleta (asas batendo)
