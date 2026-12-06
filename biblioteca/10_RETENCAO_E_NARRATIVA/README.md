@@ -34,6 +34,7 @@ Gancho visual (visual hook), lacuna de curiosidade (curiosity gap), abertura a f
 - **4–6 eventos visuais entre 0 e 3 s.**
 - Gaste **25–30% do esforço** de produção na abertura.
 - Sem fade no meio do vídeo. Uma quebra de padrão em cada regancho (troca de cor ou fundo, cartão de "MAS…").
+- ⚠️ **Ajuste do nosso projeto:** a playbook é pensada para vídeos de cortes rápidos. Aqui a regra é **câmera fluida, sem impacto na abertura e no máximo 1–2 zooms de impacto no vídeo**. Os "eventos visuais" vêm de dentro de movimentos contínuos (revelar ao passar, rack focus, câmera lenta). O "som de impacto" no quadro 0 vira um **som ambiente marcante**. Ver `METODO_ABERTURA_5S.md`.
 
 ## 5. Ganchos visuais (hook-engineer, Template Set A)
 1. **Ação visual + áudio que contradiz** → "Espera, o que aconteceu?"

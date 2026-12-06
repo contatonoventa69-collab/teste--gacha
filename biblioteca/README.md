@@ -29,6 +29,7 @@ Construída a partir do estudo do código e da documentação de 14 repositório
 5. **Revisão:** teste sem som · zonas seguras · eixo de 180° · promessa = entrega · consistência do personagem (roupa da parte, pulseira, lado do cabelo).
 
 ## Regras permanentes
+- **Câmera fluida** (preferência do projeto): movimentos contínuos, suaves e motivados. **No máximo 1–2 zooms de impacto por vídeo inteiro**, e **nenhum impacto na abertura**. Detalhes em [01_CAMERA §7](01_CAMERA_E_DIRECAO/README.md#7-estilo-do-projeto-câmera-fluida).
 - Identidade visual do personagem **não muda**: efeitos ficam em camadas separadas.
 - Efeito forte só em **ponto de virada**.
 - **Promessa = entrega:** curiosidade honesta, sem clickbait enganoso.

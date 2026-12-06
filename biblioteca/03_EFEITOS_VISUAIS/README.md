@@ -44,7 +44,8 @@ Biblioteca de efeitos em GPU (shaders WGSL) com blur, cor, distorção e estiliz
 
 ## Aplicação em vídeos Gacha
 - **Personagem Gacha + efeito = camadas.** Renderize o efeito com fundo transparente (`export --as webm-alpha`) e componha **por cima** do personagem, sem redesenhar o personagem. Isso preserva a identidade visual.
-- **A Guardiã, mão salvando o vaso:** `impact-frame` (overlay) no quadro da captura + **glow** ciano no contorno da mão + `focus-desaturate` no close da flor murchando.
+- **Estilo do projeto:** impact frame, tremor e flash ficam **reservados para 1–2 momentos no vídeo inteiro**, nunca na abertura. No resto, a força vem de câmera lenta, silêncio e glow suave.
+- **A Guardiã, mão salvando o vaso:** **câmera lenta** + **glow** ciano suave no contorno da mão (sem impact frame) + `focus-desaturate` no close da flor murchando.
 - **A Guardiã, revelação final (Partes 5–6):**
   1. Micro-glitch de 1–2 quadros com separação RGB no sorriso.
   2. Glitch por faixas (transição `glitch`, 12–20 faixas que se reorganizam a cada 1,5 quadro).

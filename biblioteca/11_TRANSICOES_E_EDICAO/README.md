@@ -59,11 +59,11 @@ A 30 fps, 15 quadros = 0,5 s.
 - **Silêncio é efeito:** 2–10 quadros sem som antes de um impacto o tornam muito maior (o "riser → silêncio → impacto").
 - **Boca antecipa o som em 2 quadros** (lipsync, 07_EXPRESSOES).
 
-## Aplicação em vídeos Gacha: "A Guardiã"
+## Aplicação em vídeos Gacha: "A Guardiã" (estilo fluido)
 | Momento | Transição | Por quê |
 |---|---|---|
-| Entre idades (7 → 9 → 11 → 16) | `push-blur` (whip) ou `occluder` (o guarda-chuva ou uma porta passando na frente) + cartela de idade | mostra a passagem do tempo com movimento, sem fade lento |
-| Proteção (mão aparecendo) | corte seco + **flash branco de 1 quadro** | o roteiro pede 1 quadro |
+| Entre idades (7 → 9 → 11 → 16) | `occluder` (o guarda-chuva, uma árvore ou uma porta passa na frente durante um truck contínuo) + cartela de idade | passagem de tempo **sem quebrar a fluidez** |
+| Proteção (mão aparecendo) | **câmera lenta** (rampa até ~25%) + glow suave; sem flash, sem tremor | fluidez; o "choque" vem do silêncio e da desaceleração |
 | Corte para o sacrifício | **match cut**: a linha escura sai da mão e o próximo plano começa com a linha entrando na vítima | conecta visualmente a mão à morte |
 | Silhueta no fundo da rua | **flash preto de 1 quadro** + `glitch` de 3–4 quadros | o roteiro pede |
 | Parte 4 → 5 (luz surgindo) | `whiteout` curto (~24 quadros) | aparição celestial |

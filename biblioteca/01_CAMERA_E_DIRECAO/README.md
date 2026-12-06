@@ -66,17 +66,18 @@ O motor (`SceneCamera.kt`) diferencia **shake** (13 Hz, amplitude 0,018) de **ha
 - **Profundidade (Depth)** por camada gera **parallax** automático no movimento de câmera.
 - A câmera roda em paralelo às ações e não "consome" tempo da cena (`mcp/API.md` §4).
 
-## Quando e como usar (guia rápido)
+## Quando e como usar (guia rápido, já no estilo fluido do projeto)
 | Intenção | Plano | Movimento | Fonte |
 |---|---|---|---|
-| Situar (onde estamos) | wide / extreme wide | estático ou truck lento | Kunpeng: pull "交代环境" (apresenta o ambiente) |
+| Situar (onde estamos) | wide / extreme wide | truck ou crane lento e contínuo | Kunpeng: pull "交代环境" (apresenta o ambiente) |
 | Intimidade, emoção | close / medium close | push-in lento (0,4) | KinetiFrame: Suspense push |
-| Perigo súbito | close → extreme close | **crash zoom** + shake 18 Hz | Opus crash-zoom; KinetiFrame Comic impact |
-| Revelação | close → wide | **pull-out** de 1,8 para 1,0 | KinetiFrame Dramatic reveal |
-| Algo está errado | medium | **roll** (dutch) ±14° | Kunpeng roll |
-| Choque, vertigem | medium | **dolly zoom** | Kunpeng / Opus |
-| Mudança de lugar ou tempo | — | **whip pan** (segura 72%, dispara) | Kunpeng whip |
-| Tensão contínua | medium | handheld leve | Kunpeng handheld |
+| Perigo súbito | medium → close | **push-in acelerado com freio suave** (ease-in-out) ou **rack focus** para o perigo | Opus rack-focus; Kunpeng push |
+| Revelação | close → wide | **pull-out** de 1,8 para 1,0, sem corte | KinetiFrame Dramatic reveal |
+| Algo está errado | medium | **roll** lento até ±8–10°, ao longo de 2–3 s | Kunpeng roll |
+| Choque, vertigem | medium | **dolly zoom** lento (2–3 s) | Kunpeng / Opus |
+| Mudança de lugar ou tempo | — | arco ou truck contínuo + corte escondido atrás de um oclusor | Kunpeng arc; Opus `occluder` |
+| Tensão contínua | medium | steadicam com respiração leve (no lugar de handheld) | Kunpeng steadicam |
+| **Momento máximo (reserva de impacto)** | close → extreme close | **crash zoom**: só 1–2 vezes no vídeo inteiro | Opus crash-zoom |
 
 ## Aplicação em vídeos Gacha (personagem 2D + cenário 3D)
 1. **Câmera 2.5D:** o personagem Gacha é uma imagem plana. Em vez de girar uma câmera 3D em volta dele, que distorce a figura, separe em **camadas** (fundo 3D renderizado, personagem, primeiro plano) e mova cada uma com velocidade diferente. É o "Depth" do Stick Figure e o "parallax" da Opus.
@@ -84,6 +85,24 @@ O motor (`SceneCamera.kt`) diferencia **shake** (13 Hz, amplitude 0,018) de **ha
 3. **Órbita e arco:** só no **cenário 3D**. O personagem 2D fica de frente e a impressão de giro vem do fundo.
 4. **Regra dos 180°:** em diálogo, o personagem A olha sempre para a direita e o B para a esquerda. Espelhar a imagem do personagem para "virar" exige trocar também o lado do cabelo e de acessórios (como a pulseira), senão quebra a continuidade.
 5. **Exemplo: A Guardiã, Parte 1 (vaso caindo):** plano lateral com truck lento acompanhando o menino → corte para close do gato com **crash zoom** (6 quadros) + shake curto → **roll** de 10° enquanto o vaso tomba → contra-plongée com **push-in rápido** no rosto do menino → **congela** quando a mão aparece (ver 03_EFEITOS).
+
+## 7. Estilo do projeto: câmera fluida
+**Regra fixa, definida pelo usuário:** movimentos de câmera fluidos; **no máximo 1–2 zooms de impacto por vídeo**; **nada de impacto na abertura**. Tremor de câmera, crash zoom e whip seco viram exceção, não ferramenta padrão.
+
+### Como conseguir fluidez
+1. **Curvas de easing em S** (ease-in-out, cúbica ou senoidal) em todo movimento. Nunca linear numa câmera que começa ou para em tela, porque linear "dá tranco".
+2. **Um movimento contínuo por plano** em vez de vários curtos. Push + truck + crane podem acontecer **juntos**, como uma câmera de grua real, em vez de um depois do outro.
+3. **Movimentos encadeados se sobrepõem:** o próximo começa antes do anterior terminar (10–20% de sobreposição). É o que tira o "travado" de câmera feita em keyframes.
+4. **Velocidade guiada pelo sujeito:** a câmera acompanha o ritmo de quem anda e chega **um pouco depois** (follow-through de câmera). Ela nunca chega antes do personagem.
+5. **Amplitudes pequenas e longas:** push-in de 1,00 → 1,08 em 3–5 s; roll de no máximo 8–10° em 2–3 s; arco de 15–30° no cenário 3D.
+6. **Camera animada "em 1s"** (todo quadro), nunca "em 2s". Motion blur leve só em movimentos rápidos.
+7. **Steadicam no lugar de handheld:** uma respiração de 0,5–1% da tela a ~0,3–0,5 Hz dá vida sem tremer.
+8. **Revelar com movimento, não com corte:** crane descendo, truck passando atrás de um objeto, **rack focus** mudando o foco do primeiro plano para o perigo.
+9. **Cortes escondidos:** quando precisar mudar de plano sem quebrar a fluidez, corte durante um movimento, atrás de um oclusor (poste, árvore, guarda-chuva) ou em match cut de movimento.
+
+### Orçamento de impacto (máximo 2 por vídeo)
+- Use só no **momento de maior força dramática**, normalmente o clímax ou a revelação.
+- Fora desses dois, a "força" vem de **parada**: um movimento fluido que freia e segura, ou um silêncio súbito. Não vem de tremor nem de soco de zoom.
 
 ## Referências (código e documentação originais)
 - `pengfeiqiao/kunpeng-director`: `packages/core/src/cameraTemplates.ts`, `packages/core/src/playback.ts`, `plugins/kunpeng-director/skills/kunpeng-director/SKILL.md`
