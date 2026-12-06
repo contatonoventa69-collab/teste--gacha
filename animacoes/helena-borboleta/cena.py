@@ -4,10 +4,14 @@ import sys, os, io, math, subprocess
 from PIL import Image
 from multiprocessing import Pool
 BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "base-mina-v2.1", "original")
-sys.path[:0] = [BASE, os.path.join(BASE, "animacao")]
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), BASE, os.path.join(BASE, "animacao")]
 import pers_n, pers_nina, pers_caio, pers_lucia, pers_mina_n, pers_val, pers_kenzo, pers_trio, pers_rock, pers_vovo, pers_cav  # registra o elenco
+import braco_v3 as B3; B3.install()          # braço redesenhado: ombro → cotovelo → punho → dedos
 import lshots as L
 import cenas_c as CC
+import armfix
+A1, A2 = armfix.ik("r", (355, 385), -1)   # pose final por IK: cotovelo junto ao corpo, antebraço oferecendo a mão
+A3 = 200 - 92 - A1 - A2                   # punho: dedos para fora e para cima (palma para cima)
 
 W, H, FPS, DUR = 1080, 1920, 30, 5.0
 clamp = lambda v, a=0.0, b=1.0: max(a, min(b, v))
@@ -32,22 +36,56 @@ def cam(t):
 
 # ---------------------------------------------------------------- Helena
 X0, X1, Y, S = 330, 540, 1560, 1.32
+def back(u, k=1.25):                     # ease-out com leve ultrapassagem (overshoot) e assentamento
+    u = clamp(u) - 1; return 1 + u*u*((k+1)*u + k)
+bump = lambda t, a, b: math.sin(math.pi*seg(t, a, b)) if a < t < b else 0.0
+
+def arms(t, ph, walking):
+    """ação sobreposta: ombro lidera, cotovelo atrasa, punho atrasa mais, dedos por último."""
+    # --- braço direito (o que recebe a borboleta)
+    if walking:   # balanço natural ao andar, punho atrasado em relação ao braço
+        r1, r2 = 10 + 9*math.sin(ph), -18 - 7*max(0, math.sin(ph))
+        r3, curl, spread, thumb = 6 + 9*math.sin(ph - 0.7), 0.55, 0.2, 0.3
+    else:
+        st = seg(t, 2.45, 2.95)            # ao parar, o braço assenta com uma pequena oscilação
+        r1 = 8 + 2.5*math.exp(-6*(t-2.45))*math.cos(14*(t-2.45)); r2 = -14; r3, curl, spread, thumb = 6, 0.55, 0.2, 0.3
+        if t >= 3.0:
+            u1 = back(seg(t, 3.0, 3.7)); u2 = back(seg(t, 3.08, 3.85), 1.1); u3 = eio(seg(t, 3.25, 4.05))
+            r1 = mix(8, A1, u1)                                    # o ombro lidera
+            r2 = mix(-14, A2, u2)                                  # o cotovelo vem logo atrás, com leve ultrapassagem
+            r3 = mix(6, A3, u3) - 28*bump(t, 3.05, 3.6)            # a mão "arrasta" atrás do antebraço e depois vira a palma
+            o = eio(seg(t, 3.5, 4.0))                              # dedos se abrem para receber
+            curl, spread, thumb = mix(0.55, 0.08, o), mix(0.2, 0.85, o), mix(0.3, 0.85, o)
+        if t >= 4.15:                                              # a borboleta pousa: a mão cede um pouco e se fecha em concha
+            d = t - 4.15
+            r2 -= 4.0*math.exp(-5*d)*math.sin(9*d) - 1.0*math.sin(2.2*d)   # cede ao peso e flutua
+            r3 += 5*math.exp(-5*d)*math.sin(9*d)
+            c = eio(seg(t, 4.2, 4.8)); curl, spread = mix(0.08, 0.24, c), mix(0.85, 0.6, c)
+    # --- braço esquerdo: balança ao andar; na surpresa leva a mão ao peito, depois relaxa um pouco
+    if walking:
+        l1, l2, l3 = 6 - 9*math.sin(ph), -14 - 7*max(0, -math.sin(ph)), 6 - 9*math.sin(ph - 0.7)
+    else:
+        h = eio(seg(t, 3.15, 3.75)) * (1 - 0.35*eio(seg(t, 4.3, 4.9)))
+        l1 = mix(6, 26, h) + 2*math.exp(-6*max(0, t-2.45))*math.cos(14*(t-2.45))
+        l2, l3 = mix(-12, -104, h), mix(4, -18, h)
+    B3.POSE["r"] = dict(a3=r3, curl=curl, spread=spread, thumb=thumb)
+    B3.POSE["l"] = dict(a3=l3, curl=mix(0.55, 0.35, seg(t, 3.15, 3.7)), spread=0.25, thumb=0.35)
+    return (r1, r2), (l1, l2)
+
 def helena(t):
     w = eio(seg(t, 0.0, 2.5))                         # anda e desacelera até parar
     x = mix(X0, X1, w)
     ph = 2 * math.pi * 1.05 * (t if t < 2.5 else 2.5) * (1 - 0.6 * seg(t, 1.9, 2.5))
     walking = t < 2.45
-    raise_ = eio(seg(t, 3.0, 3.9))                    # levanta a mão devagar
-    ar = (mix(10, 96, raise_), mix(-20, -58, raise_)) if t >= 3.0 else (10, -20)
-    al = (4, 12) if walking else (mix(4, 6, seg(t, 2.4, 2.8)), mix(12, 0, seg(t, 2.4, 2.8)))
+    ar, al = arms(t, ph, walking)
     if t < 2.1: expr = "sorriso"
     elif t < 3.2: expr = "curioso"
     elif t < 4.15: expr = "admirado"
     else: expr = "sorrindo"
     kw = dict(walkph=ph) if walking else {}
-    fig = L.FIG("helena", expr, x, Y, S, ar=ar, al=al, T=t + 0.3, front_arm="r" if raise_ > 0.35 else None, **kw)
+    fig = L.FIG("helena", expr, x, Y, S, ar=ar, al=al, T=t + 0.3, front_arm="r", **kw)
     hx, hy = L.hand_pt("r", ar, x, Y, S, False, "helena")
-    return fig, (hx, hy), x
+    return fig, (hx, hy - 10*S), x
 
 # ---------------------------------------------------------------- borboleta (asas batendo)
 def butterfly(x, y, t, flap_hz, s=1.0, rot=0.0):
@@ -66,13 +104,13 @@ def bfly_pos(t, hand):
     hx, hy = hand
     if t < 4.15:
         u = eio(seg(t, 0.9, 4.15))
-        p0, p3 = (1180, 620), (hx + 6, hy - 30)
+        p0, p3 = (1180, 620), (hx, hy - 14)
         p1, p2 = (760, 420), (400, 760)
         bx = (1-u)**3*p0[0] + 3*(1-u)**2*u*p1[0] + 3*(1-u)*u*u*p2[0] + u**3*p3[0]
         by = (1-u)**3*p0[1] + 3*(1-u)**2*u*p1[1] + 3*(1-u)*u*u*p2[1] + u**3*p3[1]
         by += 22 * math.sin(t * 5.2) * (1 - u)          # flutuação
         return bx, by, 7.0, 10 * math.sin(t * 3)
-    return hx + 6, hy - 30, mix(7.0, 1.6, seg(t, 4.15, 4.6)), -6
+    return hx, hy - 14, mix(7.0, 1.6, seg(t, 4.15, 4.6)), -6
 
 # ---------------------------------------------------------------- quadro
 def frame_svg(t):
@@ -87,7 +125,7 @@ def frame_svg(t):
     b = bfly_pos(t, hand)
     if b:
         bx, by, hz, r = b
-        layers.append(butterfly(bx, by, t, hz, 0.9, r))
+        layers.append(butterfly(bx, by, t, hz, mix(0.75, 0.6, seg(t, 3.6, 4.15)), r))
     if t > 4.15:   # brilho suave no pouso
         a = seg(t, 4.15, 4.5) * (1 - 0.5 * seg(t, 4.5, 5.0))
         layers.append(f'<circle cx="{hand[0]:.0f}" cy="{hand[1]-30:.0f}" r="90" fill="#FFF4C8" opacity="{0.35*a:.2f}" filter="url(#glow)"/>')
