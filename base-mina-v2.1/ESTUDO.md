@@ -29,7 +29,7 @@ A partir de agora ela substitui os personagens e a história de "A Guardiã", qu
 
 ## 4. API para desenhar um personagem (`lshots.py`)
 ```python
-import sys; sys.path.insert(0, "base-mina-v2.1/original/mina_v2.1_base")
+import sys; sys.path.insert(0, "base-mina-v2.1/original")
 import pers_n, pers_nina, pers_caio, pers_lucia, pers_mina_n, pers_val, pers_kenzo, pers_trio, pers_rock, pers_vovo, pers_cav
 import lshots as L
 from sheet_n import svg_png
@@ -74,3 +74,8 @@ Se você tiver o `compose_l.py` e os áudios, me mande que eu rodo o pipeline co
   - Usa tremor (`shake`) e linhas de velocidade em vários planos.
   - Pela regra do projeto (no máximo 1–2 impactos por vídeo, nenhum na abertura), nos próximos vídeos eu **desligo o punch no corte**, troco tremores por movimentos suaves e guardo os impactos para 1–2 momentos.
 - ✅ A arquitetura "plano = função do tempo" combina com o que estudamos (Opus Motion, Kunpeng): dá para aplicar as curvas de câmera fluida (spline com velocidade contínua) que usei no teste de 5 s.
+
+## 8. Lições do primeiro teste (Helena e a borboleta)
+- **Conflito de IDs:** o cenário `clareira2(T, k=...)` cria gradientes com o prefixo `k` (ex.: `c2s`, `c2g`…), e os personagens geram IDs internos parecidos (`c25b`…). Com `k="c2"` apareceram **manchas cinzas sob os olhos**. Use um prefixo único (ex.: `k="zbg"`).
+- **Câmera:** aplicar zoom como `transform` no SVG inteiro fez o `rsvg-convert` desenhar artefatos no rosto. Funciona bem renderizar a cena sem transformação, em resolução maior (largura × zoom), e **recortar a janela da câmera em raster**. A janela fica limitada ao cenário, então nunca aparece a borda.
+- **Não importe `sheet_n.py`** em scripts novos: ele gera as fichas ao ser importado (e falha sem a pasta `out/`). Copie a função `svg_png` se precisar.
