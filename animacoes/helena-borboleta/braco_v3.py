@@ -88,7 +88,8 @@ def arm(side, a1, a2, sleeve, cuff, skin, held=None):
             crease += f'<path d="M{E[0]-8*s:.1f} {y:.1f} q{6*s:.1f} {3*bend:.1f} {12*s:.1f} {1*bend:.1f}" stroke="{sl}" stroke-width="{1.6+bend:.1f}" fill="none" opacity="{0.25+0.5*bend:.2f}" stroke-linecap="round"/>'
     hand_svg, palm_c = hand(skin, pose)
     cuffp = (f'<rect x="{WR[0]-R_W-2.2:.1f}" y="{WR[1]-11:.1f}" width="{2*R_W+4.4:.1f}" height="12" rx="4" fill="{ca}" stroke="{cl}" stroke-width="2.2"/>')
-    wrist = f'<g transform="rotate({a3:.2f} {WR[0]} {WR[1]})">{hand_svg}</g>'
+    held_svg = held(palm_c, a1+a2+a3) if held else ""     # objeto na mão: desenhado ATRÁS dos dedos (a mão fecha em volta do cabo)
+    wrist = f'<g transform="rotate({a3:.2f} {WR[0]} {WR[1]})">{held_svg}{hand_svg}</g>'
     def chain(u, l):
         return (f'<g transform="rotate({a1:.2f} {S[0]} {S[1]})">{u}'
                 f'<g transform="rotate({a2:.2f} {E[0]} {E[1]})">{l}</g></g>')
@@ -98,12 +99,13 @@ def arm(side, a1, a2, sleeve, cuff, skin, held=None):
                f'<path d="{lo}" fill="{sa}"/><circle cx="{E[0]}" cy="{E[1]}" r="{R_E-0.2}" fill="{sa}"/>')
     o += chain(f'<clipPath id="{k}a"><path d="{up}"/></clipPath><path d="M110 370 L{S[0]-7} 370 L{E[0]-5} 456 L110 456Z" fill="{ss}" clip-path="url(#{k}a)"/>',
                f'<clipPath id="{k}b"><path d="{lo}"/></clipPath><path d="M110 440 L{E[0]-5} 440 L{WR[0]-5} 512 L110 512Z" fill="{ss}" clip-path="url(#{k}b)"/>' + crease)
-    o += chain("", wrist + cuffp)
+    try:      # ombreira/cotoveleira da base (armfix.DECOR), presas ao braço e ao antebraço
+        import armfix; du, dl = armfix.DECOR.get(sa, {}).get(side, ("", ""))
+    except Exception:
+        du, dl = "", ""
+    o += chain(du, dl + wrist + cuffp)
     # ponto da palma no espaço do corpo
     p = _rot(_rot(_rot(palm_c, WR, a3), E, a2), S, a1)
-    if held:
-        hp = _rot(_rot(WR, E, a2), S, a1)
-        o += f'<g transform="rotate({a1:.2f} {S[0]} {S[1]})"><g transform="rotate({a2:.2f} {E[0]} {E[1]})"><g transform="rotate({a3:.2f} {WR[0]} {WR[1]})">{held(palm_c, a1+a2+a3)}</g></g></g>'
     if side != "l":
         o = f'<g transform="matrix(-1 0 0 1 400 0)">{o}</g>'
         p = (400-p[0], p[1])
