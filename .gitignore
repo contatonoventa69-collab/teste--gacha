@@ -1,0 +1,24 @@
+__pycache__/
+*.pyc
+# habilidades: repositórios, binários e dependências são baixados por habilidades/instalar.sh
+habilidades/repos/
+habilidades/bin/
+habilidades/venv/
+habilidades/web/node_modules/
+habilidades/web/package-lock.json
+# atalhos de skills de terceiros (criados pelo instalar.sh)
+.claude/skills/arte-viva
+.claude/skills/cenario-anime
+.claude/skills/cinetico
+.claude/skills/cinetico-estudio
+.claude/skills/desmonta-video
+.claude/skills/desmonte
+.claude/skills/diretor-de-filme
+.claude/skills/filme-de-lancamento
+.claude/skills/foto-para-3d
+.claude/skills/gsap-*
+.claude/skills/montador
+.claude/skills/polimento
+.claude/skills/principios-de-movimento
+.claude/skills/rabisco
+.claude/skills/raio-x
