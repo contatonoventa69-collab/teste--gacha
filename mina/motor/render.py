@@ -30,9 +30,10 @@ def quadro(plano_fn, t, seed=0, legenda=None, tg=None):
     base = _fundo(p, t)
     mb = p.get("mb", 1)
     if mb > 1:   # motion blur: média de subquadros (alfa pré-multiplicado)
-        acc = np.zeros((N.H, N.W, 4), np.float32)
+        acc = None
         for k in range(mb):
             q = plano_fn(t - (k/mb)*(1/N.FPS)*.6); c = _corpos(q, t - (k/mb)*(1/N.FPS)*.6)
+            if acc is None: acc = np.zeros(c.shape, np.float32)
             acc[..., :3] += c[..., :3]*c[..., 3:4]; acc[..., 3] += c[..., 3]
         acc /= mb; ch = np.dstack([acc[..., :3]/np.maximum(acc[..., 3:4], 1e-6), acc[..., 3]])
     else:
@@ -40,7 +41,7 @@ def quadro(plano_fn, t, seed=0, legenda=None, tg=None):
     if p.get("luz"): ch = LZ.iluminar(ch, p["luz"])
     cam = p["cam"]; cx, cy, z = cam(t)
     for yw in p.get("pes_y", []):          # sombra projetada a partir dos pés (y de mundo)
-        ys = (yw - cy)*z + N.H/2
+        ys = ((yw - cy)*z + N.H/2)*N.ESC
         base = LZ.sombra_contato(base, ch, ys, k=p.get("sombra_k", .3), inclina=p.get("sombra_inclina", -.5))
     img = LZ.sobrepor(base, ch)
     if p.get("fx"): img = LZ.sobrepor(img, N.raster(N.doc(cam.g(t, p["fx"]))))
@@ -51,7 +52,11 @@ def quadro(plano_fn, t, seed=0, legenda=None, tg=None):
     img = LZ.grao(img, seed, p.get("grao", .03))
     if legenda is not None:
         lg = legenda(t if tg is None else tg)
-        if lg is not None: img = LZ.sobrepor(img, lg)
+        if lg is not None:
+            if N.ESC != 1:
+                from PIL import Image
+                lg = np.asarray(Image.fromarray((lg*255).astype(np.uint8)).resize(img.shape[1::-1]), np.float32)/255
+            img = LZ.sobrepor(img, lg)
     return (np.clip(img, 0, 1)*255 + .5).astype(np.uint8)
 
 class Filme:
@@ -67,10 +72,11 @@ class Filme:
         T = i/N.FPS; f, t = self.onde(T); return quadro(f, t, i, self.leg, T)
     def still(self, T, caminho):
         from PIL import Image; Image.fromarray(self._q(int(round(T*N.FPS)))).save(caminho)
-    def render(self, saida, audio=None, proc=4, crf=17):
+    def render(self, saida, audio=None, proc=4, crf=None):
         tmp = saida + ".video.mp4"; t0 = time.time()
-        ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{N.W}x{N.H}",
-                               "-r", str(N.FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-pix_fmt", "yuv420p", tmp],
+        rasc = N.ESC != 1; crf = crf or (28 if rasc else 17)
+        ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{int(N.W*N.ESC)}x{int(N.H*N.ESC)}",
+                               "-r", str(N.FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast" if rasc else "medium", "-crf", str(crf), "-pix_fmt", "yuv420p", tmp],
                               stdin=subprocess.PIPE)
         with Pool(proc) as pool:
             for k, buf in enumerate(pool.imap(self._q, range(self.nf), chunksize=2)):

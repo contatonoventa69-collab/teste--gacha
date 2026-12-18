@@ -19,6 +19,8 @@ import armfix                                # noqa: E402
 import vira as V; V.install()                # personagem virado (3/4 e lado)
 
 W, H, FPS = 1080, 1920, 30
+# RASCUNHO (testes): MINA_RASCUNHO=1 renderiza em 540×960 e codifica leve — economiza tempo da sessão.
+ESC = 0.5 if os.environ.get("MINA_RASCUNHO") else 1.0
 FONTES = os.path.join(RAIZ, "fontes")
 ELENCO = ["helena", "nina", "mina", "valentina", "lucia", "rafael", "caio", "dante", "kenzo", "bruno", "diego", "leo", "arlindo", "lorenzo"]
 
@@ -133,7 +135,8 @@ def doc(corpo, defs="", w=W, h=H):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{w}" height="{h}" '
             f'viewBox="0 0 {w} {h}"><defs>{L.BLR}{defs}</defs>{corpo}</svg>')
 
-def raster(svg, w=W):
+def raster(svg, w=None):
+    w = w or int(W*ESC)
     p = subprocess.run(["rsvg-convert", "-w", str(w)], input=svg.encode(), capture_output=True)
     if p.returncode: raise RuntimeError(p.stderr.decode()[:400])
     return np.asarray(Image.open(io.BytesIO(p.stdout)).convert("RGBA"), dtype=np.float32) / 255.0
