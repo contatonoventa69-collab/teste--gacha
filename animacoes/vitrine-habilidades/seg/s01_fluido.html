@@ -1,0 +1,54 @@
+<!doctype html><html><head><meta charset=utf-8>
+<style>html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#000}canvas{width:1080px;height:1920px;display:block}.promo,.dg{display:none!important}</style>
+</head><body>
+<canvas></canvas>
+<div class=promo><span class=promo-close></span></div><a id=apple_link></a><a id=google_link></a>
+<script>
+// relógio e acaso determinísticos: a simulação original roda quadro a quadro, sem tempo real
+let __now = 1e12; Date.now = () => __now;
+let __s = 7; Math.random = () => (__s = (__s * 16807) % 2147483647) / 2147483647;
+window.requestAnimationFrame = () => 0; window.ga = () => {};
+</script>
+<script src="../../../habilidades/repos/WebGL-Fluid-Simulation/dat.gui.min.js"></script>
+<script src="../../../habilidades/repos/WebGL-Fluid-Simulation/script.js"></script>
+<script>
+// carrega a textura de pontilhado do lugar certo
+ditheringTexture = createTextureAsync('assets/LDR_LLL1_0.png');
+Object.assign(config, { SIM_RESOLUTION: 256, DYE_RESOLUTION: 1440, CURL: 42, DENSITY_DISSIPATION: 1.2, VELOCITY_DISSIPATION: 0.15,
+  PRESSURE_ITERATIONS: 40, SPLAT_RADIUS: 0.22, BLOOM_INTENSITY: 0.7, SUNRAYS_WEIGHT: 1.1, COLORFUL: false });
+initFramebuffers(); initBloomFramebuffers(); initSunraysFramebuffers(); updateKeywords();
+// apaga os respingos aleatórios iniciais
+splatStack.length = 0;
+function hsv(h, s, v){ const i=Math.floor(h*6), f=h*6-i, p=v*(1-s), q=v*(1-f*s), u=v*(1-(1-f)*s); const m=[[v,u,p],[q,v,p],[p,v,u],[p,q,v],[u,p,v],[v,p,q]][((i%6)+6)%6]; return {r:m[0],g:m[1],b:m[2]}; }
+const C = (h, k=0.16) => { const c = hsv(h, 1, 1); return { r: c.r*k, g: c.g*k, b: c.b*k }; };
+// limpa a tinta inicial
+for (const f of [dye.read, dye.write, velocity.read, velocity.write]){ gl.bindFramebuffer(gl.FRAMEBUFFER, f.fbo); gl.clearColor(0,0,0,1); gl.clear(gl.COLOR_BUFFER_BIT); }
+let simT = 0; const SUB = 2, DT = 1/30/SUB;
+let prev = {};
+function heart(u){ const x=16*Math.pow(Math.sin(u),3), y=13*Math.cos(u)-5*Math.cos(2*u)-2*Math.cos(3*u)-Math.cos(4*u); return [0.5 + x/16*0.34, 0.5 + y/16*0.19]; }
+// emissor que se move: solta tinta só ao longo do caminho, como um dedo arrastando
+function emit(id, x, y, h, k, force=7000){ const p = prev[id]; if (p){ splat(x, y, (x-p[0])*force, (y-p[1])*force, C(h, k)); } prev[id] = [x, y]; }
+function choreo(t){
+  config.SPLAT_RADIUS = 0.12;
+  if (t < 1.4){ // dois cometas sobem em zigue-zague e se cruzam
+    const u = t/1.4; emit('a', 0.15 + 0.7*u + 0.08*Math.sin(t*14), 0.05 + 0.5*u, 0.55, 0.11);
+    emit('b', 0.85 - 0.7*u - 0.08*Math.sin(t*14), 0.05 + 0.5*u, 0.93, 0.11);
+    emit('c', 0.5 + 0.25*Math.sin(t*9), 0.98 - 0.42*u, 0.12, 0.08);
+  } else if (t < 2.6){ // vórtice triplo em espiral
+    const a = (t-1.4)*10, r = 0.06 + (t-1.4)*0.16;
+    for (let j=0;j<3;j++){ const b = a + j*2.094; emit('s'+j, 0.5 + Math.cos(b)*r, 0.5 + Math.sin(b)*r*0.5625, (t*0.35 + j/3)%1, 0.09, 9000); }
+  } else if (t < 2.64){ // explosão em anel
+    config.SPLAT_RADIUS = 0.05; config.DENSITY_DISSIPATION = 2.2;
+    for (let j=0;j<36;j++){ const b = j/36*6.283; splat(0.5+Math.cos(b)*0.12, 0.5+Math.sin(b)*0.0675, Math.cos(b)*12000, Math.sin(b)*12000, C(j/36, 0.06)); }
+  } else if (t > 2.9 && t < 4.0){ // o fluido escreve um coração
+    const u = (t-2.9)/1.1*6.283, q = heart(u + Math.PI); config.SPLAT_RADIUS = 0.07;
+    config.DENSITY_DISSIPATION = 0.5; config.VELOCITY_DISSIPATION = 2.5; config.SPLAT_RADIUS = 0.04;
+    const pq = prev.h; if (pq){ for (let k=1;k<=3;k++){ const x = pq[0]+(q[0]-pq[0])*k/3, y = pq[1]+(q[1]-pq[1])*k/3; splat(x, y, (q[0]-pq[0])*900, (q[1]-pq[1])*900, C(0.95 + 0.04*Math.sin(u*2), 0.09)); } } prev.h = q;
+  }
+}
+window.renderAt = (t) => {
+  while (simT < t - 1e-6){ choreo(simT); for (let s=0;s<SUB;s++){ __now += DT*1000; update(); } simT += 1/30; }
+  if (t === 0){ __now += 1; update(); }
+};
+window.ready = true;
+</script></body></html>

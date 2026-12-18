@@ -1,0 +1,85 @@
+<!doctype html><html><head><meta charset=utf-8><style>
+html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#f3efe6;font-family:"DejaVu Serif",serif;color:#2a2622}
+canvas{position:absolute;left:0;top:0}
+#t{position:absolute;top:110px;left:70px;font-size:30px;letter-spacing:8px;color:#8a7f70}
+#n{position:absolute;top:150px;left:70px;font-size:64px;font-style:italic}
+svg{position:absolute;left:0;top:0}
+.lab{font-family:"DejaVu Sans",sans-serif;font-size:26px;fill:#2a2622;letter-spacing:1px;stroke:#f3efe6;stroke-width:7px;paint-order:stroke;stroke-linejoin:round}
+.num{font-family:"DejaVu Sans Mono",monospace;font-size:22px;fill:#b0452f;stroke:#f3efe6;stroke-width:6px;paint-order:stroke}
+</style></head><body>
+<canvas id=c width=1080 height=1920></canvas>
+<svg id=s width=1080 height=1920></svg>
+<div id=t>ANATOMIA Nº 07</div><div id=n>Câmera de filme 35 mm</div>
+<script type=importmap>{"imports":{"three":"../../../habilidades/web/node_modules/three/build/three.module.js","three/addons/":"../../../habilidades/web/node_modules/three/examples/jsm/"}}</script>
+<script type=module>
+import * as THREE from 'three';
+const W = 1080, H = 1920;
+const renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true }); renderer.setSize(W, H); renderer.setPixelRatio(1);
+const scene = new THREE.Scene();
+const asp = W / H; let zoom = 1; const cam = new THREE.OrthographicCamera(-6 * asp, 6 * asp, 6, -6, -50, 50);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd9cbb5, 1.6)); const dl = new THREE.DirectionalLight(0xffffff, 1.8); dl.position.set(4, 8, 6); scene.add(dl);
+const ink = new THREE.LineBasicMaterial({ color: 0x2a2622 });
+const obj = new THREE.Group(); scene.add(obj);
+const parts = []; // cada peça: malha + contorno + direção de explosão + rótulo
+function part(geo, color, pos, dir, label, rot) {
+  const g = new THREE.Group(); const m = new THREE.Mesh(geo, new THREE.MeshToonMaterial({ color })); g.add(m);
+  g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), ink));
+  if (rot) g.rotation.set(...rot); g.position.set(...pos); obj.add(g);
+  const p = { g, base: new THREE.Vector3(...pos), dir: new THREE.Vector3(...dir), label }; parts.push(p); return p;
+}
+const cyl = (r1, r2, h, s = 40) => new THREE.CylinderGeometry(r1, r2, h, s);
+const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+const LZ = [Math.PI / 2, 0, 0];
+// corpo
+part(box(5.2, 2.6, 0.5), 0x3b3a38, [0, 0, 0.45], [0, 0, 1.2], 'tampa frontal');
+part(box(5.2, 2.6, 1.0), 0xe9e2d4, [0, 0, -0.3], [0, 0, 0], 'chassi');
+part(box(5.2, 2.6, 0.35), 0x3b3a38, [0, 0, -1.0], [0, 0, -2.6], 'porta traseira');
+part(cyl(0.55, 0.55, 2.2, 32), 0xc9a24a, [-1.5, 0, -0.3], [-0.6, 0, -2.0], 'rolo de filme', [0, 0, 0]);
+part(box(1.2, 0.9, 1.2), 0xd8d2c4, [0, 1.75, -0.2], [0, 2.2, 0], 'prisma do visor');
+part(cyl(0.45, 0.45, 0.35), 0x9a958c, [1.7, 1.48, 0], [0.9, 3.0, 0], 'disco do obturador');
+part(cyl(0.38, 0.38, 0.45), 0x9a958c, [-1.8, 1.5, 0], [-0.9, 2.6, 0], 'manivela de rebobinar');
+part(box(0.9, 0.5, 0.25), 0xb0452f, [1.6, 0.55, 0.85], [2.2, 0.6, 0.8], 'botão de disparo');
+// objetiva: anéis e lentes
+const lensZ = [1.0, 1.45, 1.9, 2.3, 2.65];
+const lensNames = ['baioneta', 'anel de abertura', 'anel de foco', 'tubo da objetiva', 'para-sol'];
+const lensR = [1.15, 1.1, 1.12, 1.0, 1.15];
+const lensCol = [0x9a958c, 0x3b3a38, 0x55524d, 0x3b3a38, 0x2a2622];
+const lensRings = lensZ.map((z, i) => part(cyl(lensR[i], lensR[i], 0.42), lensCol[i], [0, 0, z], [0, 0, 1.6 + i * 1.25], lensNames[i], LZ));
+const glass = new THREE.MeshPhysicalMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.55, roughness: 0.05 });
+[1.25, 2.1, 2.9].forEach((z, i) => { const gm = new THREE.Mesh(new THREE.SphereGeometry(1.4, 32, 16, 0, 6.283, 0, 0.6), glass); gm.scale.set(0.62, 0.15, 0.62); const p = part(cyl(0.01, 0.01, 0.01), 0xffffff, [0, 0, z], [0, 0, 2.2 + i * 2.6], ['lente traseira', 'lente central', 'lente frontal'][i], LZ); p.g.add(gm); });
+// parafusos
+[[-2.4, 1.1], [2.4, 1.1], [-2.4, -1.1], [2.4, -1.1]].forEach(([x, y]) => part(cyl(0.12, 0.12, 0.25, 12), 0xc9a24a, [x, y, 0.75], [x * 0.5, y * 0.8, 3.2], null, LZ));
+const s = document.getElementById('s');
+const sm = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+const back = x => { const c1 = 1.7, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+window.renderAt = (t) => {
+  // 0–1 s entra girando; 1–1.8 close no anel de foco; 1.8–2.4 o foco gira; 2.4–3.6 explode; 3.6–4.3 segura; 4.3–5 fecha
+  const tumble = 1 - sm(0, 1.0, t);
+  const ex = back(Math.min(1, sm(2.4, 3.3, t))) * (1 - sm(4.25, 4.75, t)) * (t > 2.4 ? 1 : 0);
+  const macro = sm(0.9, 1.4, t) * (1 - sm(2.1, 2.5, t));
+  obj.rotation.set(0.5 + tumble * 2.2, -0.7 + tumble * 3.5 + sm(3.3, 4.3, t) * 0.5, tumble * 0.6);
+  obj.position.set(ex * 1.3, ex * 0.6, 0); obj.scale.setScalar((0.6 + 0.18 * sm(4.4, 5, t)) * (1 - tumble * 0.4 + 0.08 * Math.exp(-Math.pow((t - 4.8) * 8, 2))));
+  lensRings[2].g.rotation.y = sm(1.6, 2.3, t) * 3; lensRings[1].g.rotation.y = -sm(1.7, 2.3, t) * 1.5;
+  parts.forEach(p => p.g.position.copy(p.base).addScaledVector(p.dir, ex * 1.25));
+  obj.updateMatrixWorld(true); const lp = new THREE.Vector3(); lensRings[2].g.getWorldPosition(lp);
+  zoom = 1 + macro * 2.6; const fy = -macro * lp.y, fx = macro * lp.x;
+  cam.left = (-6.2 * asp) / zoom + fx; cam.right = (6.2 * asp) / zoom + fx; cam.top = 6.2 / zoom - fy; cam.bottom = -6.2 / zoom - fy;
+  cam.position.set(0, 0, 10); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); obj.updateMatrixWorld(true);
+  renderer.render(scene, cam);
+  // rótulos com linhas de chamada durante a vista explodida
+  const show = sm(3.0, 3.4, t) * (1 - sm(4.2, 4.35, t)); let html = '';
+  if (show > 0.01) { const L = [], R = [];
+    parts.forEach(p => { if (!p.label) return; const v = new THREE.Vector3(); p.g.getWorldPosition(v); v.project(cam);
+      const q = { p, x: (v.x * 0.5 + 0.5) * W, y: (-v.y * 0.5 + 0.5) * H }; (q.x < W / 2 ? L : R).push(q); });
+    let k = 0;
+    for (const [col, right] of [[L, false], [R, true]]) { col.sort((a, b) => a.y - b.y);
+      const top = 520, gap = Math.min(110, (1560 - top) / Math.max(1, col.length - 1));
+      col.forEach((q, i) => { k++; const ly = top + i * gap; const lx = right ? W - 70 : 70; const elbow = right ? W - 300 : 300;
+        html += `<g opacity="${show}"><circle cx="${q.x}" cy="${q.y}" r="6" fill="#b0452f"/><polyline points="${q.x},${q.y} ${elbow},${ly} ${lx},${ly}" fill="none" stroke="#2a2622" stroke-width="1.6"/>
+        <text class="num" x="${lx}" y="${ly - 10}" text-anchor="${right ? 'end' : 'start'}">${String(k).padStart(2, '0')}</text>
+        <text class="lab" x="${right ? lx - 40 : lx + 40}" y="${ly - 10}" text-anchor="${right ? 'end' : 'start'}">${q.p.label}</text></g>`; }); }
+  }
+  s.innerHTML = html;
+};
+window.ready = true;
+</script></body></html>

@@ -1,0 +1,51 @@
+<!doctype html><html><head><meta charset=utf-8><style>html,body{margin:0;background:#101014;overflow:hidden}canvas{display:block}</style></head><body>
+<canvas id=c width=1080 height=1920></canvas>
+<script>
+const C = document.getElementById('c'), g = C.getContext('2d'); const W = 1080, H = 1920;
+const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)); const r = (a, b, t) => cl((t - a) / (b - a)); const eo = u => 1 - Math.pow(1 - u, 3), eio = u => u < .5 ? 4 * u ** 3 : 1 - Math.pow(-2 * u + 2, 3) / 2;
+const N = 8, F = 15; const IM = []; let left = N * F; for (let s = 0; s < N; s++) { IM[s] = []; for (let f = 0; f < F; f++) { const im = new Image(); im.onload = () => { if (--left === 0) window.ready = true; }; im.src = `assets/mt/${s}_${String(f + 1).padStart(2, '0')}.jpg`; IM[s][f] = im; } }
+const COL = ['#f97316', '#eab308', '#22d3ee', '#ec4899', '#a78bfa', '#34d399', '#f43f5e', '#84cc16'];
+const CUTS = [0, .6, 1.1, 1.5, 1.85, 2.15, 2.4, 2.6, 2.8, 3.0, 3.15, 3.3, 3.45, 3.6, 3.72, 3.84, 3.96, 4.08, 4.2, 4.4]; const END = 4.4;
+const BEATS = []; for (let b = 0; b <= END + .01; b += .3) BEATS.push(b);
+function clipAt(t) { let i = 0; while (i < CUTS.length - 2 && t >= CUTS[i + 1]) i++; return i; }
+function rr(x, y, w, h, k) { g.beginPath(); g.roundRect(x, y, w, h, k); }
+function txt(s, x, y, size, col, a = 1, font = 'DejaVu Sans') { g.globalAlpha = a; g.font = `${size}px ${font}`; g.fillStyle = col; g.fillText(s, x, y); g.globalAlpha = 1; }
+window.renderAt = t => {
+  g.fillStyle = '#101014'; g.fillRect(0, 0, W, H);
+  // barra superior
+  g.fillStyle = '#18181d'; g.fillRect(0, 0, W, 110); txt('montador · film.html', 50, 70, 34, '#fafafa', 1, 'DejaVu Sans Mono');
+  g.fillStyle = '#ef4444'; g.beginPath(); g.arc(W - 70, 56, 14, 0, 7); g.fill(); txt(t < END ? 'PLAY' : 'RENDER', W - 210, 68, 28, '#fca5a5', 1, 'DejaVu Sans Mono');
+  // preview
+  const pt = Math.min(t, END - .001), ci = clipAt(pt), src = ci % N, lf = Math.min(F - 1, Math.floor((pt - CUTS[ci]) * 30));
+  const pw = 560, ph = 996, px = (W - pw) / 2, py = 150; const beat = BEATS.reduce((m, b) => pt >= b ? b : m, 0), bp = Math.exp(-(pt - beat) * 14);
+  g.save(); rr(px, py, pw, ph, 18); g.clip(); const z = 1 + .035 * bp; g.drawImage(IM[src][lf], px - pw * (z - 1) / 2, py - ph * (z - 1) / 2, pw * z, ph * z);
+  const fl = Math.exp(-(pt - CUTS[ci]) * 25); g.fillStyle = `rgba(255,255,255,${.35 * fl})`; g.fillRect(px, py, pw, ph); g.restore();
+  g.strokeStyle = COL[src]; g.lineWidth = 5; rr(px, py, pw, ph, 18); g.stroke();
+  txt(String(Math.floor(pt)).padStart(2, '0') + ':' + String(Math.floor((pt % 1) * 30)).padStart(2, '0'), px + 20, py + ph - 24, 30, '#fff', .9, 'DejaVu Sans Mono');
+  txt('corte ' + (ci + 1) + '/' + (CUTS.length - 1), px + pw - 190, py + ph - 24, 28, '#fff', .9, 'DejaVu Sans Mono');
+  // timeline
+  const tx = 150, tw = W - 200, ty = 1250; const X = s => tx + tw * s / END;
+  g.fillStyle = '#18181d'; rr(30, ty - 70, W - 60, 470, 20); g.fill();
+  ['V1', 'V2', 'A1', 'TXT'].forEach((n, i) => txt(n, 55, ty + 50 + i * 95, 28, '#71717a', 1, 'DejaVu Sans Mono'));
+  for (let b of BEATS) { g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(X(b), ty - 20, 2, 400); }
+  // clipes caem na trilha logo antes do playhead
+  for (let i = 0; i < CUTS.length - 1; i++) { const s = i % N, a = eo(r(CUTS[i] - .45, CUTS[i] - .2, t)) ; if (a <= 0) continue;
+    const x = X(CUTS[i]), w = X(CUTS[i + 1]) - x - 3, row = i % 2, y = ty + 10 + row * 95 - 160 * (1 - a);
+    g.globalAlpha = a; g.fillStyle = COL[s]; rr(x, y, w, 80, 8); g.fill(); if (w > 40) g.drawImage(IM[s][6], x + 4, y + 4, 40, 72); g.globalAlpha = 1; }
+  // áudio
+  g.fillStyle = '#3f3f46'; for (let x = 0; x < tw; x += 5) { const s = x / tw * END, nb = BEATS.reduce((m, b) => s >= b ? b : m, 0), amp = 8 + 32 * Math.exp(-(s - nb) * 10) * (0.6 + 0.4 * Math.sin(x * .7) ** 2); g.fillRect(tx + x, ty + 250 - amp, 3, amp * 2); }
+  // texto
+  const caps = [[0, 1.5, 'abre suave'], [1.5, 3.0, 'acelera na batida'], [3.0, 4.4, 'clímax · 4 quadros']];
+  caps.forEach(c => { const a = r(c[0] - .3, c[0], t); g.globalAlpha = a; g.fillStyle = '#e4e4e7'; rr(X(c[0]), ty + 300, X(c[1]) - X(c[0]) - 4, 60, 8); g.fill(); txt(c[2], X(c[0]) + 12, ty + 340, 24, '#18181b', a); });
+  g.globalAlpha = 1;
+  // playhead
+  const hx = X(pt); g.fillStyle = '#ef4444'; g.fillRect(hx - 2, ty - 40, 4, 420); g.beginPath(); g.moveTo(hx - 14, ty - 50); g.lineTo(hx + 14, ty - 50); g.lineTo(hx, ty - 30); g.fill();
+  // ritmo
+  txt('ritmo: ' + (pt < 1.5 ? '♩' : pt < 3 ? '♫' : '♬♬'), 50, 1790, 40, '#fafafa');
+  txt('duração média do plano: ' + ((CUTS[ci + 1] - CUTS[ci]) * 30 | 0) + ' quadros', 330, 1785, 30, '#a1a1aa');
+  // render final
+  if (t > END - .05) { const u = r(END, 4.9, t); g.fillStyle = 'rgba(16,16,20,.82)'; g.fillRect(0, 1180, W, 740); g.fillStyle = '#27272a'; rr(140, 1460, 800, 36, 18); g.fill();
+    g.fillStyle = '#22c55e'; rr(140, 1460, 800 * eio(u), 36, 18); g.fill(); txt('film.html → final.mp4', 140, 1420, 42, '#fafafa', 1, 'DejaVu Sans Mono');
+    txt(u >= 1 ? '✓ 19 planos · 1080×1920 · 30 fps' : 'renderizando ' + Math.round(u * 100) + '%', 140, 1570, 34, u >= 1 ? '#86efac' : '#a1a1aa'); }
+};
+</script></body></html>

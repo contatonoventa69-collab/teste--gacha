@@ -1,0 +1,66 @@
+<!doctype html><html><head><meta charset=utf-8><style>html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#fbf7ee}svg{position:absolute;left:0;top:0}</style></head><body>
+<svg id=s width=1080 height=1920 viewBox="0 0 1080 1920">
+<defs>
+ <filter id=aq x="-20%" y="-20%" width="140%" height="140%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="26"/><feGaussianBlur stdDeviation="3"/></filter>
+ <filter id=ink><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="2" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="2.5"/></filter>
+ <pattern id=grain width="200" height="200" patternUnits="userSpaceOnUse"><rect width="200" height="200" fill="#fbf7ee"/><circle cx="40" cy="60" r="1" fill="#e9e0cc"/><circle cx="140" cy="20" r="1.2" fill="#e9e0cc"/><circle cx="90" cy="150" r=".8" fill="#e5dbc5"/><circle cx="170" cy="120" r="1" fill="#ece3d0"/></pattern>
+</defs>
+<rect width="1080" height="1920" fill="url(#grain)"/>
+<text x="80" y="210" font-family="DejaVu Serif" font-style="italic" font-size="80" fill="#2b2a33" id=tt>rabisco</text>
+<text x="84" y="268" font-family="DejaVu Sans" font-size="30" fill="#8a8478" id=st>timelapse de desenho · do traço à cor</text>
+<g id=color filter="url(#aq)" opacity="0">
+ <circle cx="700" cy="620" r="210" fill="#f6e7a8"/>
+ <path d="M540 640 C400 640 360 800 360 960 C360 1160 440 1290 540 1290 C640 1290 720 1160 720 960 C720 800 680 640 540 640Z" fill="#b98a5e"/>
+ <path d="M540 900 C470 900 445 1000 445 1100 C445 1200 490 1255 540 1255 C590 1255 635 1200 635 1100 C635 1000 610 900 540 900Z" fill="#f1dcb8"/>
+ <circle cx="470" cy="820" r="78" fill="#fff3c9"/><circle cx="610" cy="820" r="78" fill="#fff3c9"/>
+ <path d="M150 1330 C400 1290 700 1350 960 1300 L960 1340 C700 1390 400 1330 150 1370Z" fill="#7b5a3d"/>
+ <path d="M820 1310 C860 1250 930 1240 960 1260 C920 1290 880 1300 840 1330Z" fill="#8fbf6a"/>
+</g>
+<g id=owl fill="none" stroke="#2b2a33" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" filter="url(#ink)">
+ <g id=head>
+  <path class=d d="M540 640 C400 640 360 800 360 960"/>
+  <path class=d d="M540 640 C680 640 720 800 720 960"/>
+  <path class=d d="M400 700 L380 600 L460 660"/>
+  <path class=d d="M680 700 L700 600 L620 660"/>
+  <g id=eyes>
+   <circle class=d cx="470" cy="820" r="78"/><circle class=d cx="610" cy="820" r="78"/>
+   <circle class=d cx="478" cy="826" r="30" fill="#2b2a33"/><circle class=d cx="602" cy="826" r="30" fill="#2b2a33"/>
+  </g>
+  <path class=d d="M540 860 L520 900 L540 930 L560 900 Z" fill="#e89a3c"/>
+ </g>
+ <path class=d d="M360 960 C360 1160 440 1290 540 1290 C640 1290 720 1160 720 960"/>
+ <g id=wl><path class=d d="M380 930 C300 1000 300 1150 400 1230 C420 1150 430 1050 380 930"/></g>
+ <g id=wr><path class=d d="M700 930 C780 1000 780 1150 680 1230 C660 1150 650 1050 700 930"/></g>
+ <path class=d d="M540 900 C470 900 445 1000 445 1100 C445 1200 490 1255 540 1255 C590 1255 635 1200 635 1100 C635 1000 610 900 540 900"/>
+ <path class=d d="M500 990 l20 20 l20 -20 M560 1040 l20 20 l20 -20 M490 1090 l20 20 l20 -20 M550 1140 l20 20 l20 -20 M510 1190 l20 20 l20 -20"/>
+ <path class=d d="M150 1330 C400 1290 700 1350 960 1300 M150 1370 C400 1330 700 1390 960 1340"/>
+ <path class=d d="M480 1290 l-10 50 M500 1290 l0 52 M580 1290 l10 50 M600 1290 l0 52"/>
+ <path class=d d="M820 1310 C860 1250 930 1240 960 1260 C920 1290 880 1300 840 1330"/>
+ <path class=d d="M700 410 A210 210 0 1 1 699 410"/>
+</g>
+<g id=stars fill="#e8b93c" opacity="0"></g>
+<g id=pen><path d="M0 0 L22 -60 L60 -100 L80 -80 L40 -40Z" fill="#2b2a33"/><path d="M0 0 L22 -60 L40 -40Z" fill="#e8b93c"/></g>
+</svg>
+<script>
+const P = [...document.querySelectorAll('.d')]; const L = P.map(p => p.getTotalLength()); const TOT = L.reduce((a, b) => a + b, 0);
+P.forEach((p, i) => { p.style.strokeDasharray = L[i] + ' ' + L[i]; p.dataset.fill = p.getAttribute('fill') || 'none'; });
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)); const sm = (a, b, x) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+const stars = document.getElementById('stars'); for (let i = 0; i < 14; i++) { const x = 100 + (i * 337) % 880, y = 360 + (i * 211) % 560; stars.innerHTML += `<path d="M${x} ${y - 14} L${x + 4} ${y - 4} L${x + 14} ${y} L${x + 4} ${y + 4} L${x} ${y + 14} L${x - 4} ${y + 4} L${x - 14} ${y} L${x - 4} ${y - 4}Z"/>`; }
+window.renderAt = t => {
+  // 0–2.6 s: traço desenhado em sequência (tempo proporcional ao comprimento), com a caneta na ponta
+  const draw = clamp(t / 2.6) * TOT; let acc = 0, tip = null;
+  P.forEach((p, i) => { const done = clamp((draw - acc) / L[i]); p.style.strokeDashoffset = L[i] * (1 - done);
+    const f = p.dataset.fill; if (f !== 'none') p.setAttribute('fill', done >= 1 ? f : 'none');
+    if (done > 0 && done < 1) tip = p.getPointAtLength(L[i] * done); acc += L[i]; });
+  const pen = document.getElementById('pen'); pen.style.opacity = t < 2.65 ? 1 : 0; if (tip) pen.setAttribute('transform', `translate(${tip.x} ${tip.y})`);
+  // 2.6–3.6 s: aquarela entra
+  document.getElementById('color').setAttribute('opacity', sm(2.6, 3.5, t) * 0.92);
+  // 3.6–5 s: ganha vida
+  const live = sm(3.5, 3.8, t); const head = document.getElementById('head');
+  head.setAttribute('transform', `rotate(${live * 8 * Math.sin((t - 3.5) * 3.2)} 540 900)`);
+  const blink = (t > 4.0 && t < 4.14) || (t > 4.62 && t < 4.74) ? 0.1 : 1; document.getElementById('eyes').setAttribute('transform', `translate(0 ${820 * (1 - blink)}) scale(1 ${blink})`);
+  const fl = live * Math.max(0, Math.sin((t - 3.6) * 14)) * 18; document.getElementById('wl').setAttribute('transform', `rotate(${fl} 380 940)`); document.getElementById('wr').setAttribute('transform', `rotate(${-fl} 700 940)`);
+  stars.setAttribute('opacity', live); [...stars.children].forEach((s, i) => s.setAttribute('opacity', 0.4 + 0.6 * Math.abs(Math.sin(t * 3 + i))));
+};
+window.ready = true;
+</script></body></html>

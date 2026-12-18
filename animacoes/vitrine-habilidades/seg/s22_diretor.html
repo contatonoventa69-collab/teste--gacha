@@ -1,0 +1,59 @@
+<!doctype html><html><head><meta charset=utf-8><style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style></head><body>
+<canvas id=c width=1080 height=1920></canvas>
+<script>
+const C = document.getElementById('c'), g = C.getContext('2d'); const W = 1080, H = 1920;
+const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)); const r = (a, b, t) => cl((t - a) / (b - a)); const eio = u => u < .5 ? 4 * u ** 3 : 1 - Math.pow(-2 * u + 2, 3) / 2; const lerp = (a, b, u) => a + (b - a) * u;
+const mix = (c1, c2, u) => { const a = c1.match(/\w\w/g).map(h => parseInt(h, 16)), b = c2.match(/\w\w/g).map(h => parseInt(h, 16)); return `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], u))).join(',')})`; };
+const GR = document.createElement('canvas'); GR.width = W + 256; GR.height = H + 256; { const gg = GR.getContext('2d'), id = gg.createImageData(GR.width, GR.height); let s = 3; for (let i = 0; i < id.data.length; i += 4) { s = s * 16807 % 2147483647; const v = s & 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 18; } gg.putImageData(id, 0, 0); }
+function sea(x, t, layer) { // altura da onda
+  const big = 430 * Math.exp(-Math.pow((x - lerp(1500, 300, r(1.6, 3.2, t))) / 300, 2)) * Math.sin(Math.PI * r(1.5, 3.4, t)) * (layer === 0 ? 1 : .5);
+  const calm = lerp(1, .25, r(3.2, 4.4, t)); return calm * (40 * Math.sin(x * .008 + t * 2.2 + layer) + 22 * Math.sin(x * .021 - t * 3.1 + layer * 2)) + big; }
+function boat(x, y, a, s) { g.save(); g.translate(x, y); g.rotate(a); g.scale(s, s);
+  g.fillStyle = '#f4efe4'; g.strokeStyle = '#b9ae98'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(-90, -10); g.lineTo(90, -10); g.lineTo(60, 30); g.lineTo(-60, 30); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(-50, -10); g.lineTo(0, -110); g.lineTo(50, -10); g.closePath(); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(0, -110); g.lineTo(0, -10); g.stroke(); g.fillStyle = 'rgba(0,0,0,.08)'; g.beginPath(); g.moveTo(0, -110); g.lineTo(50, -10); g.lineTo(0, -10); g.fill(); g.restore(); }
+const STAGES = ['história', 'estilo', 'voz', 'imagem', 'som', 'revisão'];
+const SUBS = [[.5, 2.0, 'Um barquinho de papel…'], [2.1, 3.5, '…contra o mar inteiro.'], [3.7, 4.4, 'E ele chegou.']];
+window.renderAt = t => {
+  const dawn = eio(r(3.2, 4.5, t)); const zoom = 1 + .1 * eio(r(0, 4.4, t));
+  g.save(); g.translate(W / 2, H / 2); g.scale(zoom, zoom); g.translate(-W / 2, -H / 2 + 40 * Math.sin(t * .8));
+  // céu
+  const sk = g.createLinearGradient(0, 0, 0, H); sk.addColorStop(0, mix('0b1a24', 'f7c59f', dawn)); sk.addColorStop(.55, mix('1d3640', 'ffe3c2', dawn)); sk.addColorStop(1, mix('0f2128', 'f4a582', dawn)); g.fillStyle = sk; g.fillRect(-100, -100, W + 200, H + 200);
+  if (dawn > 0) { const sun = g.createRadialGradient(W * .62, 1020, 0, W * .62, 1020, 500); sun.addColorStop(0, `rgba(255,240,200,${dawn})`); sun.addColorStop(.25, `rgba(255,210,150,${.6 * dawn})`); sun.addColorStop(1, 'rgba(255,200,150,0)'); g.fillStyle = sun; g.fillRect(0, 0, W, H); }
+  // nuvens de tempestade
+  for (let i = 0; i < 7; i++) { const x = ((i * 260 + t * 60 * (1 + i % 3)) % 1500) - 200, y = 250 + (i % 3) * 120; g.fillStyle = `rgba(${lerp(20, 255, dawn) | 0},${lerp(35, 230, dawn) | 0},${lerp(45, 220, dawn) | 0},${lerp(.8, .35, dawn)})`;
+    g.beginPath(); g.ellipse(x, y, 260, 90, 0, 0, 7); g.ellipse(x + 150, y - 40, 180, 90, 0, 0, 7); g.fill(); }
+  // relâmpago
+  const lf = Math.exp(-Math.pow((t - 1.15) * 18, 2)) + .6 * Math.exp(-Math.pow((t - 1.32) * 22, 2));
+  if (lf > .02) { g.strokeStyle = `rgba(230,245,255,${lf})`; g.lineWidth = 6; g.beginPath(); let lx = 760, ly = 300; g.moveTo(lx, ly); for (let k = 0; k < 9; k++) { lx += (k % 2 ? 40 : -55); ly += 70; g.lineTo(lx, ly); } g.stroke(); }
+  if (lf > .02) { g.fillStyle = `rgba(200,230,255,${.35 * lf})`; g.fillRect(-100, -100, W + 200, H + 200); }
+  // mar (camadas)
+  for (let L = 2; L >= 0; L--) { const base = 1180 + L * 0 - (2 - L) * -40 + L * -60; g.beginPath(); g.moveTo(-100, H + 200);
+    for (let x = -100; x <= W + 100; x += 12) g.lineTo(x, base + 60 * (2 - L) - sea(x, t, L));
+    g.lineTo(W + 100, H + 200); g.closePath(); const c0 = [['1b3a44', 'e8a37f'], ['15303a', 'd98f70'], ['0e252d', 'c97b62']][L]; g.fillStyle = mix(c0[0], c0[1], dawn); g.fill();
+    g.strokeStyle = `rgba(255,255,255,${.25 - L * .05})`; g.lineWidth = 3; g.stroke(); }
+  // barco na camada 0
+  const bx = lerp(380, 560, eio(r(0, 4.6, t))), base0 = 1180 + 120; const by = base0 - sea(bx, t, 0), sl = (sea(bx + 10, t, 0) - sea(bx - 10, t, 0)) / 20;
+  boat(bx, by - 18, -Math.atan(sl) * .9, 1.2);
+  // espuma frontal
+  g.beginPath(); g.moveTo(-100, H + 200); for (let x = -100; x <= W + 100; x += 12) g.lineTo(x, base0 + 120 - .6 * sea(x + 200, t, 1)); g.lineTo(W + 100, H + 200); g.closePath(); g.fillStyle = mix('0a1d24', 'b8705a', dawn); g.fill();
+  g.restore();
+  // chuva
+  const rain = 1 - r(3.0, 3.8, t); if (rain > 0) { g.strokeStyle = `rgba(200,225,235,${.35 * rain})`; g.lineWidth = 2; g.beginPath(); for (let i = 0; i < 260; i++) { const x = (i * 97.3 + t * 300) % (W + 300) - 150, y = (i * 211.7 + t * 2400) % H; g.moveTo(x, y); g.lineTo(x - 22, y + 70); } g.stroke(); }
+  // grão + letterbox
+  g.save(); g.translate(-((t * 30 | 0) * 37 % 256), -((t * 30 | 0) * 91 % 256)); g.drawImage(GR, 0, 0); g.restore();
+  const vg = g.createRadialGradient(W / 2, H / 2, 600, W / 2, H / 2, 1250); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, 230); g.fillRect(0, H - 340, W, 340);
+  // legendas
+  SUBS.forEach(s => { const a = r(s[0], s[0] + .15, t) * (1 - r(s[1] - .15, s[1], t)); if (a <= 0) return; g.globalAlpha = a; g.font = 'italic 46px DejaVu Serif'; g.textAlign = 'center'; g.fillStyle = '#fff'; g.shadowColor = '#000'; g.shadowBlur = 12; g.fillText(s[2], W / 2, H - 410); g.shadowBlur = 0; g.textAlign = 'left'; g.globalAlpha = 1; });
+  // cartela
+  if (t > 4.35) { const a = r(4.35, 4.6, t); g.globalAlpha = a; g.textAlign = 'center'; g.fillStyle = '#3b1d14'; g.font = '84px DejaVu Serif'; g.fillText('o barquinho', W / 2, 900); g.font = '30px DejaVu Sans'; g.fillStyle = '#7a3e2a'; g.fillText('um curta feito só com código', W / 2, 960); g.textAlign = 'left'; g.globalAlpha = 1; }
+  // etapas do diretor
+  g.font = 'bold 22px DejaVu Sans Mono'; g.fillStyle = '#9ca3af'; g.fillText('DIRETOR DE FILME · 6 ETAPAS', 60, 140);
+  STAGES.forEach((s, i) => { const on = r(.2 + i * .7, .45 + i * .7, t); const x = 60 + (i % 3) * 330, y = H - 300 + Math.floor(i / 3) * 84;
+    g.fillStyle = on > 0 ? `rgba(255,190,120,${.15 + .85 * on})` : '#1f2937'; g.beginPath(); g.roundRect(x, y, 300, 66, 33); g.fill();
+    g.fillStyle = on > .5 ? '#1a1206' : '#6b7280'; g.font = 'bold 28px DejaVu Sans'; g.fillText((i + 1) + ' · ' + s + (on >= 1 ? '  ✓' : ''), x + 28, y + 43); });
+};
+window.ready = true;
+</script></body></html>

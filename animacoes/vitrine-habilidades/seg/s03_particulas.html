@@ -1,0 +1,88 @@
+<!doctype html><html><head><meta charset=utf-8><style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style></head><body>
+<script>let __s = 3; Math.random = () => (__s = (__s * 16807) % 2147483647) / 2147483647;</script>
+<script type=importmap>{"imports":{"three":"../../../habilidades/web/node_modules/three/build/three.module.js","three/addons/":"../../../habilidades/web/node_modules/three/examples/jsm/","three.quarks":"../../../habilidades/web/node_modules/three.quarks/dist/three.quarks.esm.js","quarks.core":"../../../habilidades/web/node_modules/quarks.core/dist/quarks.core.esm.js"}}</script>
+<script type=module>
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { BatchedRenderer, ParticleSystem, RenderMode } from 'three.quarks';
+import { ConstantValue, IntervalValue, ColorRange, ConstantColor, Vector4, Vector3, PointEmitter, SphereEmitter, ConeEmitter,
+  ColorOverLife, SizeOverLife, Gradient, PiecewiseBezier, Bezier, ApplyForce, TurbulenceField, SpeedOverLife } from 'quarks.core';
+const W = 1080, H = 1920;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(W, H); renderer.setPixelRatio(1);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, W / H, 0.1, 500); camera.position.set(0, 0, 30);
+// céu: gradiente + estrelas
+const sky = new THREE.Mesh(new THREE.PlaneGeometry(200, 300), new THREE.ShaderMaterial({ depthWrite: false, uniforms: {},
+  vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: 'varying vec2 v; float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);} void main(){ vec3 c = mix(vec3(0.01,0.0,0.03), vec3(0.09,0.02,0.08), smoothstep(0.2,0.0,v.y)+0.25*smoothstep(0.6,0.0,v.y)); vec2 g = floor(v*vec2(500.,750.)); float s = step(0.997,h(g)); gl_FragColor = vec4(c + s*0.7,1.); }' }));
+sky.position.z = -60; scene.add(sky);
+// textura: brilho radial
+const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d');
+const gr = cx.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128); const tex = new THREE.CanvasTexture(cv);
+const mat = () => new THREE.MeshBasicMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+const batch = new BatchedRenderer(); scene.add(batch);
+const V4 = (r, g, b, a = 1) => new Vector4(r, g, b, a);
+const fireGrad = () => new Gradient([[new Vector3(1, 1, 0.8), 0], [new Vector3(1, 0.6, 0.1), 0.25], [new Vector3(0.9, 0.15, 0.05), 0.6], [new Vector3(0.3, 0.02, 0.1), 1]], [[1, 0], [0.9, 0.3], [0, 1]]);
+const shrink = () => new SizeOverLife(new PiecewiseBezier([[new Bezier(1, 0.9, 0.5, 0), 0]]));
+function sys(o) { const s = new ParticleSystem(Object.assign({ looping: true, duration: 1, worldSpace: true, material: mat(), renderMode: RenderMode.BillBoard }, o)); batch.addSystem(s); scene.add(s.emitter); return s; }
+// corpo da fênix
+const body = sys({ startLife: new IntervalValue(0.3, 0.6), startSpeed: new IntervalValue(0.5, 2), startSize: new IntervalValue(0.5, 1.3),
+  startColor: new ConstantColor(V4(0.22, 0.22, 0.22, 1)), emissionOverTime: new ConstantValue(300), maxParticle: 3000, shape: new SphereEmitter({ radius: 0.6 }),
+  behaviors: [new ColorOverLife(fireGrad()), shrink(), new ApplyForce(new Vector3(0, 1, 0), new ConstantValue(3))] });
+// cauda: muitas brasas por distância percorrida
+const tail = sys({ startLife: new IntervalValue(1.2, 2.2), startSpeed: new IntervalValue(0, 1), startSize: new IntervalValue(0.15, 0.5),
+  startColor: new ConstantColor(V4(0.5, 0.5, 0.5, 1)), emissionOverTime: new ConstantValue(0), emissionOverDistance: new ConstantValue(40), maxParticle: 8000, shape: new PointEmitter(),
+  behaviors: [new ColorOverLife(fireGrad()), shrink(), new TurbulenceField(new Vector3(6, 6, 6), new ConstantValue(4), new Vector3(1, 1, 1), new Vector3(0, 0, 0)), new ApplyForce(new Vector3(0, -1, 0), new ConstantValue(1.5))] });
+// asas: duas pontas que deixam rastro
+const WF = [0.35, 0.65, 1.0];
+const wing = [0, 1, 2, 3, 4, 5].map(() => sys({ startLife: new IntervalValue(0.5, 0.9), startSpeed: new ConstantValue(0), startSize: new IntervalValue(0.25, 0.5),
+  startColor: new ConstantColor(V4(0.45, 0.45, 0.45, 1)), emissionOverTime: new ConstantValue(0), emissionOverDistance: new ConstantValue(70), maxParticle: 6000, shape: new PointEmitter(),
+  behaviors: [new ColorOverLife(new Gradient([[new Vector3(1, 0.95, 0.6), 0], [new Vector3(1, 0.4, 0.05), 0.4], [new Vector3(0.6, 0.05, 0.3), 1]], [[1, 0], [0, 1]])), shrink()] }));
+// explosão final (rajada controlada à mão)
+const boom = sys({ looping: false, duration: 5, startLife: new IntervalValue(1.4, 3.0), startSpeed: new IntervalValue(6, 24), startSize: new IntervalValue(0.12, 0.4),
+  startColor: new ColorRange(V4(0.8, 0.7, 0.4, 1), V4(0.8, 0.25, 0.5, 1)), emissionOverTime: new ConstantValue(0), maxParticle: 6000, shape: new SphereEmitter({ radius: 0.3 }),
+  behaviors: [shrink(), new SpeedOverLife(new PiecewiseBezier([[new Bezier(1, 0.5, 0.2, 0.1), 0]])), new ApplyForce(new Vector3(0, -1, 0), new ConstantValue(2)),
+    new ColorOverLife(new Gradient([[new Vector3(1, 1, 1), 0], [new Vector3(1, 0.7, 0.4), 0.5], [new Vector3(1, 0.3, 0.6), 1]], [[1, 0], [0.8, 0.6], [0, 1]]))] });
+const ring = sys({ looping: false, duration: 5, startLife: new IntervalValue(0.6, 0.9), startSpeed: new IntervalValue(30, 34), startSize: new IntervalValue(0.3, 0.5),
+  startColor: new ConstantColor(V4(0.5, 0.42, 0.3, 1)), emissionOverTime: new ConstantValue(0), maxParticle: 2000, shape: new PointEmitter(),
+  behaviors: [shrink(), new SpeedOverLife(new PiecewiseBezier([[new Bezier(1, 0.4, 0.1, 0), 0]]))] });
+const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), 0.8, 0.5, 0.45));
+// voo: oito no ar, depois mergulho até o centro
+const T_BOOM = 3.4;
+function flight(t) { if (t < 2.7) { const a = t * 2.4; return [Math.sin(a) * 8, Math.sin(2 * a) * 5 + 2 + t * 0.6, Math.cos(a) * 4]; }
+  const u = Math.min(1, (t - 2.7) / (T_BOOM - 2.7)); const p0 = flight(2.6999); const e = u * u; return [p0[0] * (1 - e), p0[1] * (1 - e) + 6 * Math.sin(u * 3.14) * 0.3, p0[2] * (1 - e)]; }
+let simT = 0, boomed = false; const DT = 1 / 360;
+function place(t) {
+  const p = flight(t), q = flight(t + 0.02); const dir = new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]).normalize();
+  const side = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize(); const up = new THREE.Vector3().crossVectors(side, dir);
+  const flap = Math.sin(t * 16) * 0.9; const span = 5.5;
+  const alive = t < T_BOOM;
+  body.emitter.position.set(...p); tail.emitter.position.set(...p);
+  for (let k = 0; k < 6; k++) { const sg = k % 2 ? 1 : -1, f = WF[k >> 1]; const fl = flap * (0.4 + 0.6 * f);
+    const w = new THREE.Vector3(...p).addScaledVector(side, sg * span * f * Math.cos(fl * 0.6)).addScaledVector(up, span * f * Math.sin(fl) * 0.8).addScaledVector(dir, -1.8 * f * f);
+    wing[k].emitter.position.copy(w); wing[k].emissionOverDistance = new ConstantValue(alive ? (f > 0.9 ? 70 : 35) : 0); }
+  body.emissionOverTime = new ConstantValue(alive ? 300 : 0); tail.emissionOverDistance = new ConstantValue(alive ? 40 : 0);
+  for (const s of [body, tail, ...wing]) s.emitter.updateMatrixWorld(true);
+}
+window.renderAt = async (t) => {
+  while (simT < t - 1e-9) {
+    place(simT);
+    if (!boomed && simT >= T_BOOM) { boomed = true; const p = flight(T_BOOM);
+      boom.emitter.position.set(...p); ring.emitter.position.set(...p); boom.emitter.updateMatrixWorld(true); ring.emitter.updateMatrixWorld(true);
+      boom.emissionBursts = []; boom.restart(); ring.restart();
+      for (let i = 0; i < 3500; i++) boom.spawn(1, boom.emissionState, boom.emitter.matrixWorld);
+      for (let i = 0; i < 1500; i++) ring.spawn(1, ring.emissionState, ring.emitter.matrixWorld); }
+    batch.update(DT); simT += DT;
+  }
+  // câmera: leve órbita, aproxima no mergulho, tremor curto na explosão
+  const a = t * 0.15; const z = 24 - Math.max(0, Math.min(1, (t - 2.6) / 0.8)) * 6; const sh = t > T_BOOM && t < T_BOOM + 0.35 ? (1 - (t - T_BOOM) / 0.35) * 0.5 : 0;
+  camera.position.set(Math.sin(a) * 6 + Math.sin(t * 90) * sh, 1 + Math.cos(t * 77) * sh, z); camera.lookAt(0, 2, 0);
+  composer.render();
+};
+window.ready = true;
+</script></body></html>

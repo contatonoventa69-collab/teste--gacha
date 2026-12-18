@@ -1,0 +1,72 @@
+<!doctype html><html><head><meta charset=utf-8><style>html,body{margin:0;background:#07080f;overflow:hidden}canvas{display:block}</style></head><body>
+<canvas id=c width=1080 height=1920></canvas>
+<script>
+const C = document.getElementById('c'), g = C.getContext('2d'); const W = 1080, H = 1920;
+const cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)); const r = (a, b, t) => cl((t - a) / (b - a));
+const eo = u => 1 - Math.pow(1 - u, 4), eio = u => u < .5 ? 8 * u ** 4 : 1 - Math.pow(-2 * u + 2, 4) / 2;
+const back = u => { const c1 = 1.7, c3 = c1 + 1; return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2); };
+const lerp = (a, b, u) => a + (b - a) * u; const ACC = '#7c5cff', AC2 = '#2de2c4';
+function rr(x, y, w, h, rad) { g.beginPath(); g.roundRect(x, y, w, h, rad); }
+function logo(x, y, s, t, a) { g.save(); g.globalAlpha = a; g.translate(x, y); g.scale(s, s);
+  const gr = g.createLinearGradient(-60, -60, 60, 60); gr.addColorStop(0, ACC); gr.addColorStop(1, AC2);
+  g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 44, 0, 7); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 7; g.beginPath(); g.ellipse(0, 0, 92, 34, -0.45, 0, 7); g.stroke();
+  const an = t * 4; const px = Math.cos(an) * 92, py = Math.sin(an) * 34; const ca = Math.cos(-.45), sa = Math.sin(-.45);
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(px * ca - py * sa, px * sa + py * ca, 13, 0, 7); g.fill(); g.restore(); }
+function bgGlow(t) { g.fillStyle = '#07080f'; g.fillRect(0, 0, W, H);
+  const a = g.createRadialGradient(W * .3 + 80 * Math.sin(t), H * .35, 0, W * .3, H * .35, 900); a.addColorStop(0, 'rgba(124,92,255,.35)'); a.addColorStop(1, 'rgba(124,92,255,0)'); g.fillStyle = a; g.fillRect(0, 0, W, H);
+  const b = g.createRadialGradient(W * .8, H * .75 - 60 * Math.sin(t), 0, W * .8, H * .75, 800); b.addColorStop(0, 'rgba(45,226,196,.22)'); b.addColorStop(1, 'rgba(45,226,196,0)'); g.fillStyle = b; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(255,255,255,.5)'; for (let i = 0; i < 70; i++) { const x = (Math.sin(i * 91.7) * .5 + .5) * W, y = ((Math.sin(i * 47.3) * .5 + .5) * H - t * 40 * (1 + i % 3)) % H; g.fillRect(x, (y + H) % H, 2, 2); } }
+function phone(t, cx, cy, sc, rot) {
+  g.save(); g.translate(cx, cy); g.rotate(rot); g.scale(sc, sc);
+  const w = 520, h = 1060; g.shadowColor = 'rgba(124,92,255,.5)'; g.shadowBlur = 80; g.fillStyle = '#16182a'; rr(-w / 2 - 18, -h / 2 - 18, w + 36, h + 36, 80); g.fill(); g.shadowBlur = 0;
+  g.fillStyle = '#0d0f1c'; rr(-w / 2, -h / 2, w, h, 64); g.fill(); g.save(); rr(-w / 2, -h / 2, w, h, 64); g.clip();
+  g.translate(-w / 2, -h / 2); const T = t - 1.2;
+  g.fillStyle = '#fff'; g.font = 'bold 26px DejaVu Sans'; g.fillText('9:41', 50, 60); g.fillStyle = '#000'; rr(w / 2 - 70, 26, 140, 40, 20); g.fill();
+  g.fillStyle = '#fff'; g.font = 'bold 54px DejaVu Sans'; g.globalAlpha = r(0, .3, T); g.fillText('Bom dia, Lia', 40, 170 + 30 * (1 - eo(r(0, .3, T)))); g.globalAlpha = 1;
+  g.fillStyle = '#9aa0c0'; g.font = '26px DejaVu Sans'; g.fillText('3 órbitas ativas hoje', 42, 215);
+  // card principal com contador e gráfico
+  const u1 = eo(r(.1, .5, T)); g.save(); g.translate(0, 80 * (1 - u1)); g.globalAlpha = u1;
+  const gr = g.createLinearGradient(30, 250, w - 30, 560); gr.addColorStop(0, ACC); gr.addColorStop(1, '#4b2fd6'); g.fillStyle = gr; rr(30, 250, w - 60, 320, 40); g.fill();
+  const n = Math.round(12480 * eo(r(.25, 1.4, T))); g.fillStyle = '#fff'; g.font = 'bold 84px DejaVu Sans'; g.fillText(n.toLocaleString('pt-BR'), 66, 360);
+  g.font = '26px DejaVu Sans'; g.globalAlpha = u1 * .85; g.fillText('tarefas concluídas', 70, 400); g.globalAlpha = u1;
+  g.strokeStyle = AC2; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); const k = r(.35, 1.4, T);
+  for (let i = 0; i <= 60 * k; i++) { const x = 66 + i * 6.3, y = 520 - (i * 1.0 + 26 * Math.sin(i * .25) + 14 * Math.sin(i * .7)); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+  g.restore();
+  // lista de órbitas
+  const items = [['Projeto Lua', '72%', ACC], ['Treino', '45%', AC2], ['Leituras', '90%', '#ffb547']];
+  items.forEach((it, i) => { const u = back(r(.45 + i * .12, .85 + i * .12, T)); if (u <= 0) return; g.save(); g.translate(w * (1 - cl(u, 0, 2)) , 0);
+    const y = 600 + i * 118; g.fillStyle = '#1a1d33'; rr(30, y, w - 60, 100, 30); g.fill(); g.fillStyle = it[2]; g.beginPath(); g.arc(90, y + 55, 26, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.font = 'bold 30px DejaVu Sans'; g.fillText(it[0], 140, y + 50); g.fillStyle = '#2a2e4d'; rr(140, y + 68, 260, 12, 6); g.fill();
+    g.fillStyle = it[2]; rr(140, y + 68, 260 * parseInt(it[1]) / 100 * eo(r(.7 + i * .1, 1.5, T)), 12, 6); g.fill(); g.fillStyle = '#9aa0c0'; g.font = '26px DejaVu Sans'; g.fillText(it[1], 410, y + 82); g.restore(); });
+  // botão com toque
+  const tb = r(1.55, 1.75, T); g.fillStyle = AC2; rr(150, 1020 - 60 * eo(r(.8, 1.1, T)), 220, 70, 35); g.globalAlpha = eo(r(.8, 1.1, T)); g.fill(); g.fillStyle = '#07080f'; g.font = 'bold 30px DejaVu Sans'; g.fillText('+ órbita', 198, 1007 - 60 * eo(r(.8, 1.1, T)) + 40);
+  if (tb > 0 && tb < 1) { g.strokeStyle = 'rgba(255,255,255,' + (1 - tb) + ')'; g.lineWidth = 4; g.beginPath(); g.arc(260, 995, 20 + 80 * tb, 0, 7); g.stroke(); }
+  g.globalAlpha = 1; g.restore(); g.restore();
+}
+function chip(x, y, txt, col, u) { if (u <= 0) return; const s = back(u); g.save(); g.translate(x, y); g.scale(s, s); g.globalAlpha = cl(u * 2);
+  g.font = 'bold 32px DejaVu Sans'; const w = g.measureText(txt).width + 90; g.fillStyle = 'rgba(22,24,42,.92)'; rr(-w / 2, -36, w, 72, 36); g.fill();
+  g.strokeStyle = col; g.lineWidth = 3; g.stroke(); g.fillStyle = col; g.beginPath(); g.arc(-w / 2 + 36, 0, 10, 0, 7); g.fill(); g.fillStyle = '#fff'; g.fillText(txt, -w / 2 + 60, 11); g.restore(); }
+function words(list, x, y, size, t0, t, gap = .12) { g.font = `bold ${size}px DejaVu Sans`; let cx = x;
+  list.forEach((wd, i) => { const u = eo(r(t0 + i * gap, t0 + i * gap + .35, t)); g.save(); g.globalAlpha = u; g.translate(cx, y + size * .5 * (1 - u)); g.fillStyle = wd[1] || '#fff'; g.fillText(wd[0], 0, 0); g.restore(); cx += g.measureText(wd[0] + ' ').width; }); }
+window.renderAt = t => {
+  bgGlow(t);
+  // 0–1.2: logo nasce
+  if (t < 1.35) { const u = eo(r(.05, .7, t)), o = 1 - r(1.05, 1.3, t);
+    logo(W / 2, H / 2 - 90 - 300 * eio(r(1.0, 1.3, t)), lerp(.2, 1.9, u) * (1 - .3 * eio(r(1.0, 1.3, t))), t, u * o + (1 - o) * 0);
+    { const u2 = eo(r(.35, .7, t)); g.globalAlpha = o * u2; g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = 'bold 130px DejaVu Sans'; g.fillText('Órbita', W / 2, H / 2 + 180 + 60 * (1 - u2)); g.textAlign = 'left'; }
+    g.fillStyle = '#9aa0c0'; g.font = '36px DejaVu Sans'; g.globalAlpha = o * r(.6, .9, t); g.textAlign = 'center'; g.fillText('apresenta', W / 2, H / 2 + 250); g.textAlign = 'left'; g.globalAlpha = 1; }
+  // 1.2–4.2: telefone
+  if (t > 1.15 && t < 4.35) { const up = eo(r(1.15, 1.75, t)), out = eio(r(3.9, 4.3, t));
+    const cy = lerp(H + 700, 1000, up) - 160 * eio(r(3.0, 3.5, t)) + 1400 * out; const sc = lerp(1.15, 1, up) * (1 - .12 * eio(r(3.0, 3.5, t)));
+    phone(t, W / 2, cy, sc, lerp(-.12, 0, up) + .02 * Math.sin(t * 2));
+    chip(210, 560, 'Sincroniza', AC2, r(1.9, 2.25, t) * (1 - out)); chip(860, 840, 'Offline', '#ffb547', r(2.05, 2.4, t) * (1 - out)); chip(200, 1500, 'Privado', ACC, r(2.2, 2.55, t) * (1 - out));
+    g.globalAlpha = 1 - out; words([['Seu'], ['dia,'], ['em'], ['órbita.', AC2]], 80, 1700, 84, 3.15, t); g.globalAlpha = 1; }
+  // 4.1–5: cartão final
+  if (t > 4.1) { const u = eo(r(4.1, 4.6, t)); logo(W / 2, 760, 1.4 * lerp(.6, 1, u), t, u);
+    g.textAlign = 'center'; g.globalAlpha = u; g.fillStyle = '#fff'; g.font = 'bold 140px DejaVu Sans'; g.fillText('Órbita', W / 2, 1060 + 40 * (1 - u));
+    g.fillStyle = '#9aa0c0'; g.font = '42px DejaVu Sans'; g.globalAlpha = r(4.3, 4.6, t); g.fillText('disponível hoje · iOS e Android', W / 2, 1140);
+    const b = eo(r(4.45, 4.8, t)); g.globalAlpha = b; g.fillStyle = '#fff'; rr(W / 2 - 300, 1220 + 30 * (1 - b), 600, 110, 55); g.fill(); g.fillStyle = '#07080f'; g.font = 'bold 44px DejaVu Sans'; g.fillText('Baixar grátis', W / 2, 1292 + 30 * (1 - b)); g.textAlign = 'left'; g.globalAlpha = 1; }
+};
+window.ready = true;
+</script></body></html>

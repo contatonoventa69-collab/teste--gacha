@@ -1,0 +1,90 @@
+<!doctype html><html><head><meta charset=utf-8><style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style></head><body>
+<canvas id=c width=1080 height=1920></canvas><canvas id=px width=135 height=240 style="display:none"></canvas>
+<script>
+const C = document.getElementById('c'), g = C.getContext('2d'); const PX = document.getElementById('px'), pg = PX.getContext('2d');
+const W = 1080, H = 1920; const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)); const eio = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+const STY = [['flat', 'Flat', '#ffd9c2'], ['linha', 'Line art', '#f7f3ea'], ['pixel', 'Pixel art', '#1b1036'], ['blue', 'Blueprint', '#123a7a'], ['synth', 'Synthwave', '#14002b']];
+let R = 1; // random seed
+function rnd(i) { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+// foguete em coords locais (nariz para cima, ~ 360 de altura)
+function rocket(c, s, t, sc) {
+  c.save(); c.scale(sc, sc);
+  const fl = 1 + 0.25 * Math.sin(t * 40) + 0.1 * Math.sin(t * 73);
+  const body = new Path2D('M0 -180 C60 -120 70 -20 60 100 L-60 100 C-70 -20 -60 -120 0 -180Z');
+  const finL = new Path2D('M-58 40 L-120 140 L-110 170 L-55 120Z'), finR = new Path2D('M58 40 L120 140 L110 170 L55 120Z');
+  const flame = new Path2D(`M-40 110 Q0 ${110 + 170 * fl} 40 110Z`), inner = new Path2D(`M-20 110 Q0 ${110 + 100 * fl} 20 110Z`);
+  if (s === 'flat' || s === 'pixel') {
+    const pal = s === 'flat' ? ['#ff8a3d', '#ffd23d', '#f4f1ea', '#e2463f', '#2b8ad1', '#c8c3ba'] : ['#ff7b00', '#ffe600', '#e8e8f0', '#ff2e63', '#00b3ff', '#9a9ab0'];
+    c.fillStyle = pal[0]; c.fill(flame); c.fillStyle = pal[1]; c.fill(inner);
+    c.fillStyle = pal[3]; c.fill(finL); c.fill(finR);
+    c.fillStyle = pal[2]; c.fill(body); c.save(); c.clip(body); c.fillStyle = pal[5]; c.fillRect(0, -200, 80, 320); c.fillStyle = pal[3]; c.fillRect(-80, -200, 160, 60); c.restore();
+    c.fillStyle = '#334'; c.beginPath(); c.arc(0, -40, 34, 0, 7); c.fill(); c.fillStyle = pal[4]; c.beginPath(); c.arc(0, -40, 24, 0, 7); c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(-8, -48, 7, 0, 7); c.fill();
+  } else if (s === 'linha') {
+    c.lineWidth = 6; c.strokeStyle = '#1d1d24'; c.lineJoin = 'round'; c.lineCap = 'round';
+    [flame, finL, finR, body].forEach(p => { c.fillStyle = '#f7f3ea'; c.fill(p); c.stroke(p); });
+    c.beginPath(); c.arc(0, -40, 30, 0, 7); c.stroke(); c.beginPath(); c.moveTo(-50, -120); c.quadraticCurveTo(0, -105, 50, -120); c.stroke();
+    c.lineWidth = 3; for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(20 + i * 6, -10 + i * 18); c.lineTo(48, -16 + i * 18); c.stroke(); } // hachura
+  } else if (s === 'blue') {
+    c.lineWidth = 3; c.strokeStyle = '#d8ecff'; c.setLineDash([]);
+    [body, finL, finR].forEach(p => c.stroke(p)); c.setLineDash([10, 8]); c.stroke(flame); c.setLineDash([]);
+    c.beginPath(); c.arc(0, -40, 30, 0, 7); c.stroke(); c.beginPath(); c.moveTo(-90, -40); c.lineTo(90, -40); c.moveTo(0, -230); c.lineTo(0, 300); c.globalAlpha = .5; c.stroke(); c.globalAlpha = 1;
+    c.font = '22px DejaVu Sans Mono'; c.fillStyle = '#d8ecff'; c.fillText('Ø 120', 70, 95); c.fillText('h 280', 70, -150);
+    c.beginPath(); c.moveTo(66, 100); c.lineTo(66, -180); c.stroke();
+  } else if (s === 'synth') {
+    c.fillStyle = '#1a0433'; c.fill(body); c.fill(finL); c.fill(finR); c.shadowBlur = 30; c.lineWidth = 5;
+    c.shadowColor = '#ff2bd6'; c.strokeStyle = '#ff5ee4'; c.stroke(body); c.stroke(finL); c.stroke(finR);
+    c.shadowColor = '#2bf1ff'; c.strokeStyle = '#7ff8ff'; c.beginPath(); c.arc(0, -40, 30, 0, 7); c.stroke();
+    c.shadowColor = '#ffb000'; c.fillStyle = 'rgba(255,170,40,.85)'; c.fill(flame); c.fillStyle = '#fff6c0'; c.fill(inner);
+  }
+  c.restore();
+}
+function bg(c, s, t, w, h, k) { // k = escala (1 ou 1/8 para pixel)
+  const st = STY.find(x => x[0] === s); c.fillStyle = st[2]; c.fillRect(0, 0, w, h);
+  if (s === 'flat') { c.fillStyle = '#ffb38f'; c.beginPath(); c.arc(w * .78, h * .22, 160 * k, 0, 7); c.fill();
+    for (let i = 0; i < 5; i++) { const y = ((i * 430 + t * 900) % 2300 - 200) * k, x = (rnd(i) * 900) * k; c.fillStyle = '#fff'; c.beginPath(); c.ellipse(x, y, 110 * k, 40 * k, 0, 0, 7); c.ellipse(x + 60 * k, y - 25 * k, 70 * k, 45 * k, 0, 0, 7); c.fill(); } }
+  if (s === 'linha') { c.strokeStyle = '#1d1d24'; c.lineWidth = 3; for (let i = 0; i < 6; i++) { const y = ((i * 380 + t * 900) % 2300 - 200), x = rnd(i + 9) * 900; c.beginPath(); c.arc(x, y, 40, Math.PI, 0); c.arc(x + 60, y - 10, 50, Math.PI, 0); c.arc(x + 120, y, 40, Math.PI, 0); c.stroke(); } }
+  if (s === 'pixel') { for (let i = 0; i < 60; i++) { const y = ((rnd(i) * 240 + t * 160 * (0.5 + rnd(i + 3))) % 240); c.fillStyle = i % 7 ? '#8f7bd8' : '#ffe600'; c.fillRect(Math.floor(rnd(i + 1) * w), Math.floor(y), 1, 1 + (i % 3 === 0)); } }
+  if (s === 'blue') { c.strokeStyle = 'rgba(216,236,255,.18)'; c.lineWidth = 1; const o = (t * 300) % 60; for (let x = 0; x < w; x += 60) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); } for (let y = o; y < h; y += 60) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
+    c.strokeStyle = 'rgba(216,236,255,.5)'; c.strokeRect(40, 40, w - 80, h - 80); c.font = '26px DejaVu Sans Mono'; c.fillStyle = '#d8ecff'; c.fillText('FOGUETE · VISTA FRONTAL · ESC 1:20', 70, h - 70); }
+  if (s === 'synth') { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#14002b'); gr.addColorStop(.55, '#5b0a63'); gr.addColorStop(.62, '#ff4f7b'); gr.addColorStop(.63, '#14002b'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+    const sg = c.createLinearGradient(0, h * .38, 0, h * .62); sg.addColorStop(0, '#ffe066'); sg.addColorStop(1, '#ff2b8a'); c.fillStyle = sg; c.beginPath(); c.arc(w / 2, h * .62, 300, Math.PI, 0); c.fill();
+    c.fillStyle = '#14002b'; for (let i = 0; i < 7; i++) c.fillRect(0, h * .62 - 30 - i * 38, w, 6 + i * 1.5);
+    c.strokeStyle = '#ff2bd6'; c.lineWidth = 3; c.shadowColor = '#ff2bd6'; c.shadowBlur = 12; const hz = h * .63;
+    for (let i = -12; i <= 12; i++) { c.beginPath(); c.moveTo(w / 2 + i * 40, hz); c.lineTo(w / 2 + i * 260, h); c.stroke(); }
+    for (let j = 0; j < 12; j++) { const u = ((j + t * 3) % 12) / 12, y = hz + (h - hz) * u * u; c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); } c.shadowBlur = 0; }
+}
+function scene(s, t) { // desenha estilo s no canvas principal
+  const x = W / 2 + Math.sin(t * 1.3) * 170, y = 1060 - Math.sin(t * 2.1) * 90, rot = Math.cos(t * 1.3) * 0.22 + 0.04 * Math.sin(t * 9);
+  if (s === 'pixel') { pg.imageSmoothingEnabled = false; bg(pg, s, t, 135, 240, 1 / 8); pg.save(); pg.translate(x / 8, y / 8); pg.rotate(rot); rocket(pg, s, t, 1 / 8 * 1.2); pg.restore();
+    g.imageSmoothingEnabled = false; g.drawImage(PX, 0, 0, W, H); return; }
+  bg(g, s, t, W, H, 1); g.save(); g.translate(x, y); g.rotate(rot); rocket(g, s, t, 1.2);
+  if (s === 'flat' || s === 'linha') { // linhas de velocidade
+    g.strokeStyle = s === 'flat' ? 'rgba(255,255,255,.8)' : '#1d1d24'; g.lineWidth = 5; g.lineCap = 'round';
+    for (let i = 0; i < 4; i++) { const ox = -90 + i * 60, len = 80 + 40 * Math.sin(t * 20 + i); g.beginPath(); g.moveTo(ox, 300 + i * 20); g.lineTo(ox, 300 + i * 20 + len); g.stroke(); } }
+  g.restore();
+}
+function label(i, t, a) {
+  const st = STY[i]; g.save(); g.globalAlpha = a;
+  const dark = st[0] === 'flat' || st[0] === 'linha'; g.fillStyle = dark ? '#1d1d24' : '#ffffff';
+  g.font = 'bold 96px DejaVu Sans'; g.fillText(st[1], 80, 300);
+  g.font = '34px DejaVu Sans'; g.globalAlpha = a * .7; g.fillText(`estilo ${i + 1} de 5 · mesmo foguete, mesma cena`, 84, 360);
+  // barra de estilos
+  for (let k = 0; k < 5; k++) { g.globalAlpha = a * (k === i ? 1 : .3); g.fillRect(84 + k * 70, 400, 56, 10); }
+  g.restore();
+}
+window.renderAt = t => {
+  const seg = 0.98; let i = Math.min(4, Math.floor(t / seg)); const lt = t - i * seg;
+  scene(STY[i][0], t); label(i, t, clamp(lt / 0.15));
+  // transição: próxima entra por uma cortina diagonal nos últimos 0.22 s
+  if (i < 4 && lt > seg - 0.22) {
+    const u = eio((lt - (seg - 0.22)) / 0.22);
+    const off = document.createElement('canvas'); off.width = W; off.height = H; const og = off.getContext('2d');
+    const save = g; // desenha a próxima cena em off
+    const tmp = C; g.save(); g.beginPath(); const d = u * (W + H) * 1.05; g.moveTo(0, H); g.lineTo(0, H - d); g.lineTo(d, H); g.closePath(); g.clip();
+    scene(STY[i + 1][0], t); label(i + 1, t, 1); g.restore();
+    g.save(); g.strokeStyle = '#fff'; g.lineWidth = 14; g.beginPath(); g.moveTo(0, H - d); g.lineTo(d, H); g.stroke(); g.restore();
+  }
+};
+window.ready = true;
+</script></body></html>

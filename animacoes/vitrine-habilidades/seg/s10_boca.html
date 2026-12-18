@@ -1,0 +1,87 @@
+<!doctype html><html><head><meta charset=utf-8><style>
+html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#1b1736;font-family:"DejaVu Sans",sans-serif}
+svg{position:absolute;left:0;top:0}
+</style></head><body>
+<svg id=s width=1080 height=1920 viewBox="0 0 1080 1920"></svg>
+<script src="s10_data.js"></script>
+<script>
+// @BocaSincronizada: a voz passa pelo Rhubarb, que devolve a boca (A–H, X) de cada instante; aqui ela anima a Lua.
+const S = document.getElementById('s');
+const cueAt = t => { for (const c of CUES) if (t >= c.start && t < c.end) return c; return CUES[CUES.length - 1]; };
+const LINE = '#3b2340', SKIN = '#ffe2d0', SKIN2 = '#f6c3ae';
+// bocas (centro 0,0): desenhadas para a Lua, uma para cada forma do Rhubarb
+function mouth(v, k = 1) {
+  const lip = `stroke="${LINE}" stroke-width="${6 * k}" stroke-linejoin="round" stroke-linecap="round"`;
+  const inside = '#8a2f45', tongue = '#ff8a96', teeth = '#fffaf4';
+  switch (v) {
+    case 'A': return `<path d="M-38 2 Q0 8 38 2" fill="none" ${lip}/><path d="M-30 -4 Q0 -8 30 -4" fill="none" stroke="${LINE}" stroke-width="${3 * k}" opacity=".5"/>`;
+    case 'B': return `<path d="M-40 -6 Q0 -12 40 -6 Q30 14 0 16 Q-30 14 -40 -6Z" fill="${inside}" ${lip}/><path d="M-32 -6 Q0 -10 32 -6 L30 4 Q0 2 -30 4Z" fill="${teeth}"/><path d="M-28 10 Q0 16 28 10" stroke="${teeth}" stroke-width="${5 * k}" fill="none"/>`;
+    case 'C': return `<path d="M-46 -10 Q0 -18 46 -10 Q36 30 0 34 Q-36 30 -46 -10Z" fill="${inside}" ${lip}/><path d="M-36 -10 Q0 -14 36 -10 L34 -2 Q0 -4 -34 -2Z" fill="${teeth}"/><ellipse cx="0" cy="22" rx="20" ry="8" fill="${tongue}"/>`;
+    case 'D': return `<path d="M-52 -16 Q0 -26 52 -16 Q42 52 0 58 Q-42 52 -52 -16Z" fill="${inside}" ${lip}/><path d="M-40 -16 Q0 -20 40 -16 L38 -6 Q0 -8 -38 -6Z" fill="${teeth}"/><ellipse cx="0" cy="40" rx="28" ry="13" fill="${tongue}"/>`;
+    case 'E': return `<ellipse cx="0" cy="8" rx="30" ry="26" fill="${inside}" ${lip}/><ellipse cx="0" cy="22" rx="16" ry="7" fill="${tongue}"/>`;
+    case 'F': return `<ellipse cx="0" cy="6" rx="17" ry="17" fill="${inside}" ${lip}/><path d="M-12 -6 Q0 -10 12 -6" stroke="${SKIN2}" stroke-width="${3 * k}" fill="none"/>`;
+    case 'G': return `<path d="M-40 -4 Q0 -12 40 -4 Q28 18 0 20 Q-28 18 -40 -4Z" fill="${inside}" ${lip}/><path d="M-30 -4 Q0 -8 30 -4 L28 8 Q0 6 -28 8Z" fill="${teeth}"/><path d="M-30 12 Q0 4 30 12" stroke="${LINE}" stroke-width="${5 * k}" fill="none"/>`;
+    case 'H': return `<path d="M-44 -12 Q0 -20 44 -12 Q34 32 0 36 Q-34 32 -44 -12Z" fill="${inside}" ${lip}/><path d="M-22 4 Q0 -12 22 4 Q12 14 0 14 Q-12 14 -22 4Z" fill="${tongue}"/>`;
+    default: return `<path d="M-30 0 Q0 14 30 0" fill="none" ${lip}/>`; // X: repouso, sorrisinho
+  }
+}
+function character(t) {
+  const c = cueAt(t), e = ENV[Math.min(ENV.length - 1, Math.floor(t * 60))] || 0;
+  const bob = Math.sin(t * 2.2) * 6 + e * 10, tilt = Math.sin(t * 1.3) * 2.5 + (t > 4.2 && t < 4.7 ? Math.sin((t - 4.2) / 0.5 * Math.PI) * 6 : 0);
+  const bl = [1.25, 3.05, 4.75].some(b => t > b && t < b + 0.13) ? 0.08 : 1; // piscadas
+  const brow = -e * 14 - (c.value === 'D' ? 6 : 0);
+  const eye = (x, sg) => `<g transform="translate(${x} 0) scale(1 ${bl})">
+     <ellipse rx="62" ry="78" fill="#fff" stroke="${LINE}" stroke-width="6"/>
+     <ellipse rx="52" ry="68" cy="6" fill="url(#iris)"/><ellipse rx="26" ry="34" cy="12" fill="#1b1340"/>
+     <ellipse rx="16" ry="20" cx="${-18 * sg}" cy="-26" fill="#fff"/><circle r="8" cx="${20 * sg}" cy="30" fill="#fff" opacity=".85"/>
+     <path d="M-66 -60 Q0 -98 66 -60" stroke="${LINE}" stroke-width="12" fill="none" stroke-linecap="round"/></g>`;
+  return `<g transform="translate(540 ${770 + bob}) rotate(${tilt})">
+   <!-- cabelo de trás e coques -->
+   <circle cx="-300" cy="-300" r="120" fill="#2c3a8c" stroke="${LINE}" stroke-width="6"/><circle cx="300" cy="-300" r="120" fill="#2c3a8c" stroke="${LINE}" stroke-width="6"/>
+   <path d="M-360 -120 Q-420 260 -300 420 L300 420 Q420 260 360 -120Z" fill="#26327a" stroke="${LINE}" stroke-width="6"/>
+   <!-- pescoço e roupa -->
+   <path d="M-70 300 L-70 400 Q0 430 70 400 L70 300Z" fill="${SKIN2}"/>
+   <path d="M-330 640 Q-300 420 -120 390 Q0 470 120 390 Q300 420 330 640Z" fill="#f4f1ff" stroke="${LINE}" stroke-width="6"/>
+   <path d="M-120 390 L0 520 L120 390 L80 380 L0 460 L-80 380Z" fill="#3a4fb8" stroke="${LINE}" stroke-width="5"/>
+   <path d="M-34 500 L0 470 L34 500 L0 560Z" fill="#ffcf3f" stroke="${LINE}" stroke-width="5"/>
+   <!-- rosto -->
+   <path d="M-300 -80 Q-310 220 -120 330 Q0 370 120 330 Q310 220 300 -80 Q290 -330 0 -340 Q-290 -330 -300 -80Z" fill="${SKIN}" stroke="${LINE}" stroke-width="7"/>
+   <ellipse cx="-190" cy="150" rx="56" ry="30" fill="#ff9aa8" opacity="${0.45 + e * 0.3}"/><ellipse cx="190" cy="150" rx="56" ry="30" fill="#ff9aa8" opacity="${0.45 + e * 0.3}"/>
+   <g transform="translate(0 40)">${eye(-140, 1)}${eye(140, -1)}</g>
+   <path d="M-200 ${-80 + brow} Q-140 ${-100 + brow} -80 ${-84 + brow}" stroke="${LINE}" stroke-width="9" fill="none" stroke-linecap="round"/>
+   <path d="M200 ${-80 + brow} Q140 ${-100 + brow} 80 ${-84 + brow}" stroke="${LINE}" stroke-width="9" fill="none" stroke-linecap="round"/>
+   <path d="M-6 150 Q0 160 6 150" stroke="${LINE}" stroke-width="5" fill="none"/>
+   <g transform="translate(0 228) scale(1.6)">${mouth(c.value)}</g>
+   <!-- franja -->
+   <path d="M-310 -60 Q-320 -330 0 -350 Q320 -330 310 -60 Q260 -150 220 -60 Q200 -190 110 -110 Q90 -220 0 -120 Q-70 -230 -120 -110 Q-190 -200 -220 -60 Q-270 -160 -310 -60Z" fill="#2c3a8c" stroke="${LINE}" stroke-width="7" stroke-linejoin="round"/>
+   <path d="M-180 -270 Q-120 -310 -60 -300" stroke="#6f7fe0" stroke-width="14" fill="none" stroke-linecap="round"/>
+   <!-- presilha de lua -->
+   <path d="M210 -250 A60 60 0 1 0 270 -170 A46 46 0 1 1 210 -250Z" fill="#ffd84a" stroke="${LINE}" stroke-width="5"/>
+  </g>`;
+}
+function panel(t) {
+  const c = cueAt(t); let h = '';
+  h += `<rect x="40" y="1470" width="1000" height="410" rx="28" fill="#120f26" stroke="#3a3470" stroke-width="3"/>`;
+  // forma de onda
+  const x0 = 80, w = 920, y0 = 1560; let d = '';
+  for (let i = 0; i < ENV.length; i++) { const x = x0 + i / (ENV.length - 1) * w, a = ENV[i] * 60; d += `M${x.toFixed(1)} ${y0 - a} L${x.toFixed(1)} ${y0 + a} `; }
+  h += `<path d="${d}" stroke="#6f7fe0" stroke-width="2.5" opacity=".8"/>`;
+  // faixa de bocas do Rhubarb
+  for (const q of CUES) { const xa = x0 + q.start / 5 * w, xb = x0 + q.end / 5 * w, on = q === c;
+    h += `<rect x="${xa}" y="1640" width="${Math.max(1, xb - xa - 2)}" height="54" rx="6" fill="${on ? '#ffcf3f' : '#2a2556'}"/>`;
+    if (xb - xa > 18) h += `<text x="${(xa + xb) / 2}" y="1678" font-size="26" text-anchor="middle" fill="${on ? '#1b1736' : '#b9b3f0'}" font-family="DejaVu Sans Mono" font-weight="700">${q.value}</text>`; }
+  const px = x0 + t / 5 * w; h += `<line x1="${px}" y1="1500" x2="${px}" y2="1705" stroke="#fff" stroke-width="3"/>`;
+  // as 9 bocas, com a atual acesa
+  'ABCDEFGHX'.split('').forEach((v, i) => { const cx = 110 + i * 107, on = v === c.value;
+    h += `<g transform="translate(${cx} 1790)"><rect x="-46" y="-56" width="92" height="104" rx="14" fill="${on ? '#ffcf3f' : '#221d48'}"/>
+    <g transform="translate(0 -12) scale(0.62)">${mouth(v, 1.4)}</g><text y="38" font-size="24" text-anchor="middle" fill="${on ? '#1b1736' : '#8f88d8'}" font-family="DejaVu Sans Mono" font-weight="700">${v}</text></g>`; });
+  return h;
+}
+const defs = `<defs><radialGradient id="iris" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#7fe3ff"/><stop offset=".55" stop-color="#4a6be0"/><stop offset="1" stop-color="#2b1f7a"/></radialGradient>
+ <radialGradient id="bg" cx="50%" cy="35%" r="80%"><stop offset="0" stop-color="#3a3170"/><stop offset="1" stop-color="#14112b"/></radialGradient></defs>`;
+window.renderAt = t => {
+  let stars = ''; for (let i = 0; i < 40; i++) { const x = (i * 263) % 1080, y = (i * 151) % 1400, tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 2 + i)); stars += `<circle cx="${x}" cy="${y}" r="${2 + (i % 3)}" fill="#fff" opacity="${tw * 0.6}"/>`; }
+  S.innerHTML = defs + `<rect width="1080" height="1920" fill="url(#bg)"/>` + stars + character(t) + panel(t);
+};
+window.ready = true;
+</script></body></html>

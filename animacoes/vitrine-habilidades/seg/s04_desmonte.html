@@ -1,0 +1,103 @@
+<!doctype html><html><head><meta charset=utf-8><style>
+html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#071224;font-family:"DejaVu Sans Mono",monospace;color:#bfe3ff}
+canvas{position:absolute;left:0;top:0}
+.hud{position:absolute;left:60px;right:60px}
+#top{top:90px}#top h1{margin:0;font-size:54px;letter-spacing:4px;color:#fff;font-weight:700}#top p{margin:8px 0 0;font-size:28px;color:#7fb6e6}
+#panel{bottom:120px;display:flex;gap:28px;align-items:flex-end}
+.box{border:2px solid #2f6aa3;background:rgba(7,25,50,.75);padding:18px 24px;border-radius:10px}
+.big{font-size:84px;color:#fff;font-weight:700;line-height:1}.lbl{font-size:24px;color:#7fb6e6;margin-top:6px}
+#cyl{display:flex;gap:12px;margin-top:10px}.d{width:34px;height:34px;border-radius:50%;border:2px solid #2f6aa3;background:#0b2240}
+.d.on{background:#ffb347;box-shadow:0 0 22px #ff8a1a;border-color:#ffd08a}
+#mode{position:absolute;top:300px;left:60px;font-size:30px;padding:10px 18px;border-radius:8px;background:#ff8a1a;color:#071224;font-weight:700}
+</style></head><body>
+<canvas id=c width=1080 height=1920></canvas>
+<div class=hud id=top><h1>MOTOR RADIAL · 7 CILINDROS</h1><p>simulador ao vivo · cada peça movida pelo mesmo modelo</p></div>
+<div id=mode>FUNCIONANDO</div>
+<div class=hud id=panel>
+ <div class=box><div class=big id=rpm>0</div><div class=lbl>rpm do virabrequim</div></div>
+ <div class=box><div class=lbl>ordem de ignição 1-3-5-7-2-4-6</div><div id=cyl></div></div>
+</div>
+<script type=importmap>{"imports":{"three":"../../../habilidades/web/node_modules/three/build/three.module.js","three/addons/":"../../../habilidades/web/node_modules/three/examples/jsm/"}}</script>
+<script type=module>
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const W = 1080, H = 1920;
+const renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true, preserveDrawingBuffer: true }); renderer.setSize(W, H); renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(34, W / H, 0.1, 200);
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(5, 8, 10); scene.add(key);
+const rim = new THREE.DirectionalLight(0x66aaff, 2.5); rim.position.set(-8, 3, -6); scene.add(rim);
+// grade de projeto no chão
+const grid = new THREE.GridHelper(40, 40, 0x2f6aa3, 0x163457); grid.position.y = -4.2; scene.add(grid);
+const steel = new THREE.MeshStandardMaterial({ color: 0x9aa7b4, metalness: 0.9, roughness: 0.32 });
+const dark = new THREE.MeshStandardMaterial({ color: 0x3a434d, metalness: 0.8, roughness: 0.45 });
+const brass = new THREE.MeshStandardMaterial({ color: 0xc8a050, metalness: 0.95, roughness: 0.3 });
+const barrelMat = new THREE.MeshStandardMaterial({ color: 0x7d8894, metalness: 0.85, roughness: 0.38, transparent: true, opacity: 1 });
+const red = new THREE.MeshStandardMaterial({ color: 0xb8322a, metalness: 0.3, roughness: 0.5 });
+const engine = new THREE.Group(); scene.add(engine);
+const N = 7, r = 0.42, L = 1.55; // raio da manivela e biela
+// cárter
+const caseG = new THREE.Group(); engine.add(caseG);
+const crank = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 1.0, 48), dark); crank.rotation.x = Math.PI / 2; caseG.add(crank);
+const frontCover = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.25, 0.6, 48), steel); frontCover.rotation.x = Math.PI / 2; frontCover.position.z = 0.75; engine.add(frontCover);
+for (let i = 0; i < 14; i++) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.12, 8), brass); const a = i / 14 * 6.283; b.position.set(Math.cos(a) * 1.22, Math.sin(a) * 1.22, 0.53); b.rotation.x = Math.PI / 2; engine.add(b); }
+// cilindros: camisa com aletas + cabeçote + pistão + biela
+const cyl = [];
+for (let i = 0; i < N; i++) {
+  const phi = Math.PI / 2 - i / N * 2 * Math.PI;
+  const arm = new THREE.Group(); arm.rotation.z = phi - Math.PI / 2; engine.add(arm); // eixo y local = direção radial
+  const barrel = new THREE.Group(); arm.add(barrel);
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.7, 32, 1, true), barrelMat); sleeve.position.y = 2.05; barrel.add(sleeve);
+  for (let f = 0; f < 11; f++) { const fin = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.05, 32), barrelMat); fin.position.y = 1.35 + f * 0.135; barrel.add(fin); }
+  const head = new THREE.Group(); arm.add(head);
+  const hm = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.5, 0.55, 32), steel); hm.position.y = 3.15; head.add(hm);
+  for (let f = 0; f < 4; f++) { const fin = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 0.7), steel); fin.position.y = 3.0 + f * 0.1; head.add(fin); }
+  const plug = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.35, 12), red); plug.position.set(0.3, 3.4, 0.3); plug.rotation.z = -0.4; head.add(plug);
+  const pipe = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.09, 12, 24, Math.PI / 1.6), brass); pipe.position.set(0, 3.1, -0.55); pipe.rotation.y = Math.PI / 2; head.add(pipe);
+  const flash = new THREE.PointLight(0xff8a1a, 0, 3); flash.position.y = 2.75; arm.add(flash);
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0 })); glow.position.y = 2.75; glow.scale.set(1.2, 0.6, 1.2); arm.add(glow);
+  const piston = new THREE.Group(); engine.add(piston);
+  const pm = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.5, 32), brass); piston.add(pm);
+  for (let k = 0; k < 3; k++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.395, 0.015, 6, 32), dark); ring.rotation.x = Math.PI / 2; ring.position.y = 0.12 + k * 0.06; piston.add(ring); }
+  const rod = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1, 0.1), steel); engine.add(rod);
+  cyl.push({ phi, arm, barrel, head, piston, rod, flash, glow });
+}
+// hélice
+const prop = new THREE.Group(); engine.add(prop);
+const hub = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.0, 32), red); hub.rotation.x = Math.PI / 2; hub.position.z = 0.4; prop.add(hub);
+for (let k = 0; k < 3; k++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 4.6, 0.06), new THREE.MeshStandardMaterial({ color: 0x5b3a22, roughness: 0.6, metalness: 0.1 }));
+  bl.geometry.translate(0, 2.4, 0); bl.rotation.z = k * 2.094; bl.rotation.y = 0.35; prop.add(bl); const tip = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.5, 0.07), new THREE.MeshStandardMaterial({ color: 0xf2c230 })); tip.position.y = 4.45; tip.rotation.set(0, 0.35, 0); const g = new THREE.Group(); g.rotation.z = k * 2.094; g.add(tip); prop.add(g); }
+const cylDots = document.getElementById('cyl'); const dots = []; for (let i = 0; i < N; i++) { const d = document.createElement('div'); d.className = 'd'; cylDots.appendChild(d); dots.push(d); }
+const ORDER = [0, 2, 4, 6, 1, 3, 5];
+const sm = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+window.renderAt = (t) => {
+  const slow = 20, rpm = 2400; const th = t * (rpm / 60 / slow) * 2 * Math.PI; // ângulo do virabrequim (câmera lenta 20x)
+  const ex = sm(1.5, 2.4, t) * (1 - sm(4.3, 4.85, t)); // vista explodida
+  const cut = sm(3.0, 3.4, t) * (1 - sm(4.2, 4.5, t)); // corte
+  barrelMat.opacity = 1 - 0.82 * cut;
+  frontCover.position.z = 0.75 + ex * 2.2; prop.position.z = 1.0 + ex * 4.2; prop.rotation.z = -th;
+  const cp = new THREE.Vector2(r * Math.cos(th), r * Math.sin(th));
+  for (let i = 0; i < N; i++) { const o = cyl[i];
+    o.barrel.position.y = ex * 1.3; o.head.position.y = ex * 2.4;
+    const rel = th - o.phi; const d = r * Math.cos(rel) + Math.sqrt(L * L - (r * Math.sin(rel)) ** 2) + 0.55; // posição do pistão no eixo
+    const dir = new THREE.Vector2(Math.cos(o.phi), Math.sin(o.phi)); const pp = dir.clone().multiplyScalar(d + ex * 1.3);
+    o.piston.position.set(pp.x, pp.y, 0); o.piston.rotation.z = o.phi - Math.PI / 2;
+    const pin = dir.clone().multiplyScalar(d - 0.1 + ex * 1.3); const mid = cp.clone().add(pin).multiplyScalar(0.5); const len = pin.distanceTo(cp);
+    o.rod.position.set(mid.x, mid.y, 0.05); o.rod.scale.y = len; o.rod.rotation.z = Math.atan2(pin.y - cp.y, pin.x - cp.x) - Math.PI / 2;
+    // ignição: no ponto morto superior, a cada 2 voltas (4 tempos)
+    const cyc = ((th - o.phi) / (2 * Math.PI) - 0) ; const ph = ((cyc % 2) + 2) % 2; const fire = Math.exp(-ph * 9) * (ph < 0.5 ? 1 : 0);
+    o.flash.intensity = fire * 30 * (0.3 + cut); o.glow.material.opacity = fire * cut; o.glow.position.y = 2.75 + ex * 2.4 - 0.2;
+    dots[i].classList.toggle('on', fire > 0.25);
+  }
+  // câmera: 3/4 que gira; aproxima no corte
+  const a = 0.25 + t * 0.12; const dist = 31 - cut * 6 + ex * 3;
+  camera.position.set(Math.sin(a) * dist, 2.2 + Math.sin(t * 0.5) * 0.8, Math.cos(a) * dist); camera.lookAt(0, 0.0, ex * 1.2);
+  engine.rotation.x = 0.05;
+  document.getElementById('rpm').textContent = Math.round(rpm * sm(0, 0.7, t) + Math.sin(t * 13) * 6);
+  document.getElementById('mode').textContent = cut > 0.5 ? 'CORTE · PISTÕES' : ex > 0.5 ? 'VISTA EXPLODIDA' : t > 4.4 ? 'REMONTANDO' : 'FUNCIONANDO';
+  renderer.render(scene, camera);
+};
+window.ready = true;
+</script></body></html>

@@ -1,0 +1,59 @@
+<!doctype html><html><head><meta charset=utf-8><style>html,body{margin:0;background:#f6f1e7;overflow:hidden}canvas{display:block}</style></head><body>
+<canvas id=c width=1080 height=1920></canvas>
+<script>
+// @PrincipiosDeMovimento: um pulo de verdade, com os princípios rotulados no instante em que acontecem.
+const c = document.getElementById('c'), g = c.getContext('2d'); const W = 1080, H = 1920;
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)); const sm = (a, b, x) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+const easeOut = u => 1 - Math.pow(1 - u, 3), easeIn = u => u * u * u;
+// coreografia: antecipação → impulso (estica) → arco → queda → aterrissagem (achata) → assenta com sobra
+const X0 = 230, X1 = 800, GY = 1240, PY = 980; // chão e plataforma
+function pose(t) {
+  let x = X0, y = GY, sq = 1, rot = 0;
+  if (t < 0.6) { const u = sm(0.15, 0.6, t); sq = 1 - 0.32 * u; }                       // antecipação
+  else if (t < 1.75) { const u = (t - 0.6) / 1.15;                                         // voo em arco
+    x = X0 + (X1 - X0) * u; const hgt = 360; y = GY + (PY - GY) * u - 4 * hgt * u * (1 - u);
+    const vy = (PY - GY) - 4 * hgt * (1 - 2 * u); sq = 1 + clamp(Math.abs(vy) / 2200, 0, 0.35) * (u < 0.15 ? u / 0.15 : 1); rot = Math.atan2(vy, (X1 - X0)) * 0.25 + 0.2 * Math.sin(u * Math.PI); }
+  else { x = X1; y = PY; const u = t - 1.75; sq = 1 - 0.38 * Math.exp(-u * 7) * Math.cos(u * 22); }  // aterrissa e assenta
+  return { x, y, sq, rot };
+}
+function antenna(t) { // sobreposição: a antena atrasa e balança depois do corpo parar
+  const p0 = pose(t - 0.07), p1 = pose(t); const vx = (p1.x - p0.x), vy = (p1.y - p0.y); return { lag: clamp(-vx * 0.02, -0.9, 0.9) + clamp(-vy * 0.01, -0.6, 0.6) + (t > 1.75 ? 0.5 * Math.exp(-(t - 1.75) * 4) * Math.sin((t - 1.75) * 18) : 0) };
+}
+function blob(p, a, alpha = 1, ghost = false) {
+  g.save(); g.globalAlpha = alpha; g.translate(p.x, p.y); g.rotate(p.rot); g.scale(1 / Math.sqrt(p.sq), p.sq);
+  const R = 110;
+  if (!ghost) { g.strokeStyle = '#2a2238'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, -2 * R + 10); g.quadraticCurveTo(a.lag * 60, -2 * R - 70, a.lag * 110, -2 * R - 120); g.stroke();
+    g.fillStyle = '#ffcf3f'; g.beginPath(); g.arc(a.lag * 110, -2 * R - 120, 22, 0, 7); g.fill(); g.stroke(); }
+  g.fillStyle = ghost ? '#ff6b8b' : '#ff6b8b'; g.strokeStyle = '#2a2238'; g.lineWidth = ghost ? 0 : 9;
+  g.beginPath(); g.ellipse(0, -R, R, R, 0, 0, 7); g.fill(); if (!ghost) g.stroke();
+  if (!ghost) { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-36, -R - 18, 26, 32, 0, 0, 7); g.ellipse(36, -R - 18, 26, 32, 0, 0, 7); g.fill(); g.lineWidth = 5; g.stroke();
+    g.fillStyle = '#2a2238'; g.beginPath(); g.arc(-30, -R - 12, 12, 0, 7); g.arc(42, -R - 12, 12, 0, 7); g.fill();
+    g.beginPath(); g.lineWidth = 7; g.arc(0, -R + 30, 24, 0.2, Math.PI - 0.2); g.stroke(); }
+  g.restore();
+}
+const LABELS = [[0.15, 0.6, 'ANTECIPAÇÃO', 'agacha antes de pular'], [0.62, 1.0, 'ESTICA', 'o corpo alonga na velocidade'], [0.9, 1.6, 'ARCO', 'trajetória curva, nunca reta'],
+  [1.75, 2.3, 'ACHATA', 'o impacto amassa o volume'], [1.85, 2.9, 'SOBREPOSIÇÃO', 'a antena chega depois'], [2.3, 3.2, 'ASSENTAR', 'sobra e volta, sem parar seco']];
+window.renderAt = T => {
+  const t = T < 3.3 ? T : T - 3.3 + 0; // repete o pulo uma segunda vez em câmera lenta (de 3.3 a 5 s)
+  const slow = T >= 3.3; const tt = slow ? 0.6 + (T - 3.3) * 0.68 : t;
+  g.fillStyle = '#f6f1e7'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#2a2238'; g.font = 'bold 64px DejaVu Sans'; g.textAlign = 'left'; g.fillText('Princípios de movimento', 60, 150);
+  g.font = '32px DejaVu Sans'; g.fillStyle = '#7a6f8a'; g.fillText(slow ? 'câmera lenta + papel vegetal (onion skin)' : 'um pulo, seis princípios', 60, 205);
+  // chão e plataforma
+  g.fillStyle = '#d9cfbd'; g.fillRect(0, GY, W, 14); g.fillStyle = '#7fb3a0'; g.fillRect(X1 - 190, PY, 380, 40); g.fillStyle = '#5c8f7d'; g.fillRect(X1 - 190, PY + 40, 380, 16);
+  // fantasmas mostrando espaçamento (devagar no topo, rápido nas pontas)
+  const gh = slow ? 1 : sm(0.8, 1.2, tt) * 0.0;
+  if (slow) for (let k = 0; k <= 12; k++) { const tk = 0.6 + k * (1.15 / 12); if (tk > tt) break; blob(pose(tk), { lag: 0 }, 0.12, true); }
+  // trilha do arco
+  g.strokeStyle = '#2a2238'; g.setLineDash([10, 14]); g.lineWidth = 4; g.beginPath(); for (let k = 0; k <= 40; k++) { const tk = 0.6 + k / 40 * 1.15; if (tk > tt) break; const p = pose(tk); k ? g.lineTo(p.x, p.y - 110) : g.moveTo(p.x, p.y - 110); } g.stroke(); g.setLineDash([]);
+  blob(pose(tt), antenna(tt));
+  // rótulos
+  let ly = 1320; for (const [a, b, n, d] of LABELS) { const on = tt >= a && tt <= b + 0.4; const k = sm(a, a + 0.12, tt) * (slow ? 1 : 1);
+    if (k <= 0) continue; const act = on ? 1 : 0.35; g.globalAlpha = act; g.fillStyle = on ? '#ff6b8b' : '#2a2238'; g.beginPath(); g.roundRect(60, ly, 26, 26, 6); g.fill();
+    g.fillStyle = '#2a2238'; g.font = 'bold 40px DejaVu Sans'; g.fillText(n, 110, ly + 26); g.font = '30px DejaVu Sans'; g.fillStyle = '#7a6f8a'; g.fillText(d, 110, ly + 66);
+    g.globalAlpha = 1; ly += 96; }
+  // gráfico da altura × tempo (curva de easing que nasce do movimento)
+  const gx = 600, gy = 1780, gw = 420, gh2 = 0; 
+};
+window.ready = true;
+</script></body></html>
