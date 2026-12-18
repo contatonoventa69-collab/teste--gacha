@@ -1,0 +1,23 @@
+# Projeto: vídeos curtos 9:16
+
+Responda sempre em português.
+
+## Como funciona
+- O usuário manda um roteiro. Leia, analise o tom, o público e o ritmo, e proponha o estilo que melhor serve a ele, usando as 22 @habilidades (ver `habilidades/`). Cada vídeo tem um estilo diferente.
+- Formato: 1080×1920, 30 fps, vertical, para TikTok, Reels e Shorts.
+- Os vídeos são entregues direto no chat (SendUserFile). Não é preciso subir vídeos para o GitHub.
+
+## Legendas (padrão para histórias)
+- Sincronizadas com a fala: aparecem frase a frase ou palavra a palavra, de acordo com o tempo real do áudio.
+- Ficam no meio-baixo da tela, na faixa y 1130–1370, centralizadas dentro da área segura. Assim leem quem quiser, sem cobrir o rosto nem a ação principal.
+- Área segura: x 60–930, y 220–1500.
+  - Topo (0–220): abas e status.
+  - Direita (x > 930, y 700–1500): botões de curtir, comentar e compartilhar.
+  - Base (y > 1500): @perfil, descrição e música.
+- No máximo 2 linhas, cerca de 30 caracteres por linha, fonte grossa com contorno escuro e uma palavra de destaque em cor.
+- Guia visual: `projeto/zona_segura_9x16.png`.
+
+## Regras fixas
+- Câmera fluida. No máximo 1 ou 2 zooms de impacto e nunca logo na abertura.
+- Não usar a história "A Guardiã".
+- Não modifique os repositórios originais. Não presuma que todos os projetos são compatíveis entre si. Não instale serviços pagos nem faça compras. Não execute comandos destrutivos.
