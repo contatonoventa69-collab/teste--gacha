@@ -19,6 +19,12 @@ PAL = {
                   roupa=("#24262C", "#08090C", "#1A1C22"), gola=("#2C2E36", "#08090C"), calca=("#D8C8AE", "#7A6A50", "#C4B294"),
                   tenis=("#FFFFFF", "#8A8E9A", "#D8DCE2"), meia="#24262C", iris=("#10141A", "#6A7486"), sobr="#14161C",
                   boca="#8A4A3A", blush="#E8B0A0"),
+    "bruno": dict(sk=("#C98A5E", "#7A4A2A", "#B27448"), cab=("#4A2410", "#1A0804", "#6A3A22"), brilho="#8A5A3A",
+                  roupa=("#3E8A9A", "#0E3038", "#28626E"), gola=("#1E5260", "#0E3038"), calca=("#26282E", "#08090C", "#1A1C22"),
+                  tenis=("#FFFFFF", "#5A5E6A", "#F2C040"), meia="#F4F4F6", iris=("#08180C", "#3A8A4A"), sobr="#2A1206",
+                  boca="#7A3A28", blush="#C98A5E",
+                  cabelo_lado=("M94 214 C80 128 126 62 204 60 C272 58 312 100 312 158 C298 150 280 146 262 146 "
+                               "C240 146 216 150 198 162 C184 176 176 196 174 226 C170 250 158 270 140 284 C114 276 98 250 94 214Z")),
 }
 
 def _rot(p, c, a):
@@ -28,11 +34,11 @@ def _rot(p, c, a):
 def _cap(p, q, r0, r1): return B4._cap(p, q, r0, r1)
 
 # ------------------------------------------------------------------ rosto de perfil (olhando para a direita)
-CABECA_L = ("M200 92 C262 92 300 128 304 190 C305 214 308 234 314 252 C317 260 315 266 306 268 "
-            "C305 284 303 298 297 310 C289 326 272 336 248 336 C226 336 206 330 188 322 L150 300 "
+CABECA_L = ("M200 92 C262 92 300 128 304 196 C305 228 307 252 312 272 C316 282 314 290 305 291 "
+            "C303 300 302 304 297 312 C289 326 272 336 248 336 C226 336 206 330 188 322 L150 300 "
             "C114 282 96 248 96 200 C96 136 140 92 200 92Z")
-CABELO_L = ("M88 214 C74 128 120 50 204 48 C278 46 318 100 320 164 C312 154 300 148 288 146 L292 164 "
-            "C272 148 248 142 222 144 C212 162 198 178 184 190 C172 200 166 218 168 240 "
+CABELO_L = ("M88 214 C74 128 120 50 204 48 C278 46 320 100 318 176 C316 190 312 200 306 208 L296 188 "
+            "C282 184 266 182 248 180 L240 196 C226 190 214 184 202 188 C186 196 170 214 168 240 "
             "C164 264 150 286 126 300 C104 292 92 258 88 214Z")
 ORELHA_L = "M180 230 C198 224 210 242 206 260 C204 274 192 280 180 274 C186 260 186 244 180 230Z"
 
@@ -65,7 +71,7 @@ EXPR_LADO = {   # sobrancelha, boca, olho
     "irritado":    dict(sob="M244 198 Q268 202 292 212", boca="M282 318 Q292 312 300 318"),
 }
 
-def cabeca_lado(p, expr="neutro", piscar=False):
+def cabeca_lado(p, expr="neutro", piscar=False, olho=None, boca=None):
     e = dict(EXPR_LADO.get(expr, EXPR_LADO["neutro"]))
     if piscar: e["fechado"] = True
     ska, skl, sks = p["sk"]; ca, cl, cs = p["cab"]
@@ -73,17 +79,23 @@ def cabeca_lado(p, expr="neutro", piscar=False):
     o += clip(CABECA_L, sh("M96 92 L150 92 L176 340 L96 340Z", sks, .7) +                       # sombra da nuca/bochecha de trás
               f'<ellipse cx="264" cy="292" rx="17" ry="8" fill="{p["blush"]}" opacity=".45"/>'
               f'<path d="M226 322 Q262 334 300 312 L300 340 L226 340Z" fill="{sks}" opacity=".5"/>')   # sombra sob o queixo
-    o += f'<path d="M308 258 Q312 262 306 266" stroke="{skl}" stroke-width="1.6" fill="none" stroke-linecap="round"/>'   # narina
-    o += f'<g transform="translate(268,252) scale(1.28) translate(-268,-252)">{_olho_lado(p, e)}</g>'
-    o += f'<path transform="translate(0,-8)" d="{e["sob"]}" stroke="{p["sobr"]}" stroke-width="5" fill="none" stroke-linecap="round"/>'
-    if e.get("boca_cheia"): o += P(e["boca"], "#6A2A2A", "#4A1A1A", 1.8)
+    o += f'<path d="M306 280 Q311 285 305 289" stroke="{skl}" stroke-width="1.6" fill="none" stroke-linecap="round"/>'   # narina
+    if olho is not None:   # olho da FRENTE do personagem, estreitado como num perfil de anime (mesma íris, brilho e sobrancelha)
+        o += f'<g transform="translate(270,0) scale(.62,1) translate(-150,0)">{olho}</g>'
+    else:
+        o += f'<g transform="translate(268,252) scale(1.28) translate(-268,-252)">{_olho_lado(p, e)}</g>'
+    if olho is None: o += f'<path transform="translate(0,-8)" d="{e["sob"]}" stroke="{p["sobr"]}" stroke-width="5" fill="none" stroke-linecap="round"/>'
+    if boca is not None:   # boca da frente (expressão/visema), meia-largura encostada na frente do rosto
+        o += f'<g transform="translate(290,0) scale(.5,1) translate(-200,0)">{boca}</g>'
+    elif e.get("boca_cheia"): o += P(e["boca"], "#6A2A2A", "#4A1A1A", 1.8)
     else: o += f'<path d="{e["boca"]}" stroke="{p["boca"]}" stroke-width="2.4" fill="none" stroke-linecap="round"/>'
     # cabelo e orelha
     k = uid()
     o += (f'<defs><linearGradient id="{k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{cs}"/>'
           f'<stop offset=".6" stop-color="{ca}"/><stop offset="1" stop-color="{cl}"/></linearGradient></defs>')
-    o += P(CABELO_L, f"url(#{k})", cl)
-    o += clip(CABELO_L, f'<path d="M150 80 Q230 70 290 110" stroke="{p["brilho"]}" stroke-width="10" fill="none" opacity=".45" stroke-linecap="round"/>'
+    cab_l = p.get("cabelo_lado", CABELO_L)
+    o += P(cab_l, f"url(#{k})", cl)
+    o += clip(cab_l, f'<path d="M150 80 Q230 70 290 110" stroke="{p["brilho"]}" stroke-width="10" fill="none" opacity=".45" stroke-linecap="round"/>'
                         f'<path d="M110 150 Q150 110 220 104 M120 200 Q150 160 210 150 M118 250 Q140 214 176 196" stroke="#3A4250" stroke-width="1.4" fill="none" opacity=".7"/>')
     o += P(ORELHA_L, ska, skl) + f'<path d="M186 240 Q198 248 194 264" stroke="{skl}" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
     return o
