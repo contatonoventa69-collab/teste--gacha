@@ -14,7 +14,11 @@ Responda sempre em português.
   - Topo (0–220): abas e status.
   - Direita (x > 930, y 700–1500): botões de curtir, comentar e compartilhar.
   - Base (y > 1500): @perfil, descrição e música.
-- No máximo 2 linhas, cerca de 30 caracteres por linha, fonte grossa com contorno escuro e uma palavra de destaque em cor.
+- No máximo 2 linhas, cerca de 30 caracteres por linha.
+- Estilo aprovado: fonte Poppins SemiBold (600), 50 px, branca, entrelinha de 1,25, centralizada.
+  - Sem contorno grosso. Sombra suave: `0 2px 0 rgba(0,0,0,.55), 0 0 14px rgba(0,0,0,.6), 0 0 3px rgba(0,0,0,.9)`.
+  - Palavra de destaque em amarelo `#ffd65a`.
+  - Fonte vem do pacote npm `@fontsource/poppins`. Exemplo: `projeto/fontes_legenda.png`, painel 1.
 - Guia visual: `projeto/zona_segura_9x16.png`.
 
 ## Regras fixas
