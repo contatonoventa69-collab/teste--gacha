@@ -196,30 +196,49 @@ PAL = {"fogo": ("#FF4A10", "#FF9A20", "#FFD050", "#FFF6D0"), "roxo": ("#6A1CFF",
        "raio": ("#1E6CFF", "#5AD2FF", "#BFF6FF", "#FFFFFF")}
 
 def chama(x, y, r, t, seed=0, pal="fogo", alto=1.25):
-    """chama viva: 4 camadas de contorno ondulado, língua para cima."""
+    """chama viva: contorno de tinta + 4 camadas suaves + núcleo branco + línguas que se soltam e sobem."""
     if r <= 1: return ""
     o = ""; cores = PAL[pal]
-    for L, (cor, k) in enumerate(zip(cores, (1.0, .78, .56, .32))):
+    def contorno(k, fase):
         pts = []
-        for i in range(28):
-            th = i/28*2*math.pi
-            rr = r*k*(1 + .22*math.sin(3*th + 9*t + seed) + .14*math.sin(5*th - 13*t + seed*2) + .08*math.sin(11*th + 21*t))
+        for i in range(36):
+            th = i/36*2*math.pi
+            rr = r*k*(1 + .2*math.sin(3*th + 9*t + seed + fase) + .12*math.sin(5*th - 13*t + seed*2) + .07*math.sin(11*th + 21*t))
             up = max(0.0, -math.sin(th))
-            px = x + math.cos(th)*rr + math.sin(7*t + th*3 + seed)*r*.08*up
-            py = y + math.sin(th)*rr*.85 - r*k*alto*up**2*(.7 + .3*math.sin(8*t + th*4 + seed))
-            pts.append(f"{px:.0f},{py:.0f}")
-        o += f'<polygon points="{" ".join(pts)}" fill="{cor}" opacity="{(.75, .85, .95, 1)[L]}"/>'
+            px = x + math.cos(th)*rr + math.sin(7*t + th*3 + seed)*r*.1*up
+            py = y + math.sin(th)*rr*.8 - r*k*alto*up**2.2*(.75 + .35*math.sin(8*t + th*4 + seed))
+            pts.append((px, py))
+        # curva suave (Catmull-Rom → Bézier)
+        d = f"M{(pts[0][0] + pts[1][0])/2:.0f} {(pts[0][1] + pts[1][1])/2:.0f}"
+        for a, b in zip(pts[1:] + pts[:1], pts[2:] + pts[:2]):
+            d += f" Q{a[0]:.0f} {a[1]:.0f} {(a[0] + b[0])/2:.0f} {(a[1] + b[1])/2:.0f}"
+        return d + "Z"
+    o += f'<path d="{contorno(1.06, 0)}" fill="{TINTA}" opacity=".55"/>'
+    for L, (cor, k) in enumerate(zip(cores, (1.0, .8, .58, .34))):
+        o += f'<path d="{contorno(k, L*.7)}" fill="{cor}" opacity="{(.8, .9, .96, 1)[L]}"/>'
+    o += f'<ellipse cx="{x:.0f}" cy="{y + r*.05:.0f}" rx="{r*.2:.0f}" ry="{r*.16:.0f}" fill="#FFFFFF"/>'
+    rg = random.Random(seed*13 + 1)
+    for i in range(4):   # línguas soltas
+        ph = (t*rg.uniform(1.6, 2.4) + rg.random()) % 1
+        lx = x + rg.uniform(-.5, .5)*r + math.sin(t*6 + i)*r*.12; ly = y - r*alto*(.6 + 1.3*ph); s_ = r*.22*(1 - ph)
+        if s_ > 2: o += (f'<path d="M{lx:.0f} {ly - s_*2.2:.0f} Q{lx + s_:.0f} {ly:.0f} {lx:.0f} {ly + s_:.0f} Q{lx - s_:.0f} {ly:.0f} {lx:.0f} {ly - s_*2.2:.0f}Z" '
+                         f'fill="{cores[1 + (i % 2)]}" opacity="{1 - ph:.2f}"/>')
     return o
 
 def halo(x, y, r, grad="gFo", op=1.0):
     return f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r:.0f}" fill="url(#{grad})" opacity="{op:.2f}"/>'
 
 def brasas_em(x, y, t, n=10, seed=1, raio=120, pal="fogo"):
+    """brasas: riscos brilhantes que sobem em zigue-zague (com rastro curto)."""
     r = random.Random(seed); o = ""
     for i in range(n):
-        ph = (t*r.uniform(.8, 1.6) + r.random()) % 1
-        px = x + r.uniform(-raio, raio)*.6 + math.sin(t*3 + i)*20; py = y - ph*raio*2.2
-        o += f'<circle cx="{px:.0f}" cy="{py:.0f}" r="{r.uniform(3, 7)*(1 - ph):.1f}" fill="{PAL[pal][2]}" opacity="{1 - ph:.2f}"/>'
+        v = r.uniform(.8, 1.6); ph = (t*v + r.random()) % 1; bx = r.uniform(-raio, raio)*.6
+        px = x + bx + math.sin(t*3 + i)*20; py = y - ph*raio*2.2
+        qx = x + bx + math.sin((t - .05)*3 + i)*20; qy = y - max(0, ph - .05*v)*raio*2.2
+        w = r.uniform(3, 7)*(1 - ph)
+        if w < .6: continue
+        o += (f'<line x1="{qx:.0f}" y1="{qy:.0f}" x2="{px:.0f}" y2="{py:.0f}" stroke="{PAL[pal][1]}" stroke-width="{w*2.4:.1f}" opacity="{.35*(1 - ph):.2f}" stroke-linecap="round"/>'
+              f'<line x1="{qx:.0f}" y1="{qy:.0f}" x2="{px:.0f}" y2="{py:.0f}" stroke="{PAL[pal][3]}" stroke-width="{w:.1f}" opacity="{1 - ph:.2f}" stroke-linecap="round"/>')
     return o
 
 def raio_pts(p0, p1, seed, jit=.22, nivel=5):
@@ -240,12 +259,13 @@ def raio(p0, p1, seed, w=1.0, ramos=3, pal="raio", jit=.22):
         i = r.randint(2, len(pts) - 3); a = pts[i]; L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])*r.uniform(.15, .35)
         ang = math.atan2(p1[1] - p0[1], p1[0] - p0[0]) + r.choice((-1, 1))*r.uniform(.4, .9)
         linhas.append(raio_pts(a, (a[0] + math.cos(ang)*L, a[1] + math.sin(ang)*L), seed + k*7, jit, 4))
-    c = PAL[pal]; o = ""
+    c = PAL[pal]; o = ""; fl = .75 + .25*random.Random(seed*3 + 7).random()     # cintila a cada quadro
+    cam_ = (("c0", 70, .07), ("c0", 40, .16), ("c1", 20, .6), ("c2", 10, .9), ("w", 4.5, 1))
     for j, ln in enumerate(linhas):
-        d = "M" + " L".join(f"{x:.0f} {y:.0f}" for x, y in ln); k = w*(1 if j == 0 else .5)
-        o += (f'<path d="{d}" fill="none" stroke="{c[0]}" stroke-width="{38*k:.0f}" opacity=".18" stroke-linejoin="round" stroke-linecap="round"/>'
-              f'<path d="{d}" fill="none" stroke="{c[1]}" stroke-width="{15*k:.0f}" opacity=".7" stroke-linejoin="round" stroke-linecap="round"/>'
-              f'<path d="{d}" fill="none" stroke="#FFFFFF" stroke-width="{5*k:.1f}" stroke-linejoin="round" stroke-linecap="round"/>')
+        d = "M" + " L".join(f"{x:.0f} {y:.0f}" for x, y in ln); k = w*(1 if j == 0 else .45)
+        for nome, lw, op in cam_:
+            cor = "#FFFFFF" if nome == "w" else c[int(nome[1])]
+            o += f'<path d="{d}" fill="none" stroke="{cor}" stroke-width="{lw*k:.1f}" opacity="{op*fl:.2f}" stroke-linejoin="round" stroke-linecap="round"/>'
     return o
 
 def arcos(x, y, raio_, t, n=3, seed=0, w=.5, pal="raio"):
@@ -257,26 +277,40 @@ def arcos(x, y, raio_, t, n=3, seed=0, w=.5, pal="raio"):
     return o
 
 def fumaca(x, y, age, n=10, s=1.0, seed=3, dur=1.6, cor="#55535E"):
+    """fumaça em cel: bolha escura + bolha clara deslocada para cima (luz) + contorno de tinta fino."""
     if not 0 <= age < dur: return ""
-    r = random.Random(seed); o = ""; u = age/dur
+    r = random.Random(seed); base = ""; luz = ""; u = age/dur
     for i in range(n):
         a = r.uniform(0, 6.28); v = r.uniform(60, 220)*s
         px = x + math.cos(a)*v*eout(u)*1.6; py = y + math.sin(a)*v*eout(u)*.8 - 160*s*u
-        rr = (40 + 120*eout(u))*s*r.uniform(.7, 1.3)
-        o += f'<circle cx="{px:.0f}" cy="{py:.0f}" r="{rr:.0f}" fill="{cor}" opacity="{.7*(1 - u):.2f}"/>'
-    return o
+        rr = (40 + 120*eout(u))*s*r.uniform(.7, 1.3)*(1 - .35*u)
+        op = .85*(1 - u**1.5)
+        base += f'<circle cx="{px:.0f}" cy="{py:.0f}" r="{rr:.0f}" fill="{cor}" stroke="{TINTA}" stroke-width="{6*s:.0f}" opacity="{op:.2f}"/>'
+        luz += f'<circle cx="{px - rr*.18:.0f}" cy="{py - rr*.22:.0f}" r="{rr*.68:.0f}" fill="#8A8794" opacity="{op*.8:.2f}"/>'
+    return base + luz
 
 def explosao(p, age, s=1.0, pal="fogo", seed=1):
-    if not 0 <= age < 1.6: return ""
-    o = fumaca(p[0], p[1], age - .1, 12, s, seed, 1.5)
-    u = clamp(age/.5)
-    if age < .5:
-        o += halo(p[0], p[1], 420*s*eout(u), "gFo" if pal == "fogo" else ("gRa" if pal == "raio" else "gRo"), 1 - u)
-        o += chama(p[0], p[1], (60 + 200*eout(u))*s*(1 - .6*u), age*3, seed, pal, .8)
-    if age < .12: o += f'<circle cx="{p[0]:.0f}" cy="{p[1]:.0f}" r="{120*s:.0f}" fill="#FFFFFF"/>'
-    o += FX.faiscas(p[0], p[1], age, n=24, seed=seed, cor=PAL[pal][2], vel=1300*s, g=1500, dur=.6)
-    if age < .45:
-        uu = eout(age/.45); o += f'<circle cx="{p[0]:.0f}" cy="{p[1]:.0f}" r="{40 + 520*s*uu:.0f}" fill="none" stroke="#FFFFFF" stroke-width="{22*(1 - uu):.1f}" opacity="{1 - uu:.2f}"/>'
+    if not 0 <= age < 1.8: return ""
+    g = "gFo" if pal == "fogo" else ("gRa" if pal == "raio" else "gRo")
+    o = fumaca(p[0], p[1], age - .12, 12, s, seed, 1.6)
+    u = clamp(age/.55)
+    if age < .55:
+        o += halo(p[0], p[1], 480*s*eout(u), g, 1 - u)
+        o += chama(p[0], p[1], (70 + 230*eout(u))*s*(1 - .6*u), age*3, seed, pal, .8)
+    if age < .1: o += f'<circle cx="{p[0]:.0f}" cy="{p[1]:.0f}" r="{150*s:.0f}" fill="#FFFFFF"/>'
+    # destroços com contorno, girando e caindo
+    r = random.Random(seed + 50)
+    for i in range(9):
+        a = r.uniform(-math.pi*.95, -math.pi*.05); v = r.uniform(600, 1300)*s
+        dx, dy = math.cos(a)*v*age, math.sin(a)*v*age + .5*2400*age**2; sz = r.uniform(14, 34)*s
+        if age < 1.2: o += (f'<rect x="{p[0] + dx - sz/2:.0f}" y="{p[1] + dy - sz/2:.0f}" width="{sz:.0f}" height="{sz*.7:.0f}" rx="4" fill="#3A3E48" stroke="{TINTA}" stroke-width="5" '
+                            f'transform="rotate({age*700*(1 if i % 2 else -1):.0f} {p[0] + dx:.0f} {p[1] + dy:.0f})"/>')
+    o += FX.faiscas(p[0], p[1], age, n=28, seed=seed, cor=PAL[pal][2], vel=1400*s, g=1500, dur=.65)
+    for k, (t0, cor, lw) in enumerate(((0, "#FFFFFF", 26), (.07, PAL[pal][1], 14))):   # onda de choque dupla
+        aa = age - t0
+        if 0 <= aa < .5:
+            uu = eout(aa/.5); o += (f'<ellipse cx="{p[0]:.0f}" cy="{p[1]:.0f}" rx="{40 + 620*s*uu:.0f}" ry="{40 + 470*s*uu:.0f}" fill="none" '
+                                    f'stroke="{cor}" stroke-width="{lw*(1 - uu)*s:.1f}" opacity="{1 - uu:.2f}"/>')
     return o
 
 def estrela(p, age, s=1.0, dur=.22, cor="#FFFFFF"):
@@ -880,66 +914,86 @@ LEG = LegSobe([(rt(.3), rt(1.55), "Um roubou o fogo do *vulcão*."),
                (rt(20.0), DUR - .05, "Isso foi só o *primeiro* round.")])
 FILME = R.Filme([(DUR, plano)], legendas=LEG)
 
-# ================================================================== som (nítido)
+# ================================================================== som 2 (estéreo, em camadas)
 def som(saida):
-    from motor.som import (Mix, whoosh_c, gravar, SR, claro, estalo_raio, trovao, fogo, zumbido, soco_fogo, explosao as expl,
-                           ruido, pb, pad, corda, sino, banda)
-    M = Mix(DUR)
-    def chuva_s(d):
-        x = ruido(d); return (banda(x, 2, 6)*.35 + (x - pb(x, 2))*.15).astype(np.float32)
-    def taiko(k=1.0):
-        n = int(.6*SR); t = np.arange(n)/SR; f = 55 + 70*np.exp(-t*18)
-        return ((np.sin(2*np.pi*np.cumsum(f)/SR)*np.exp(-t*5) + .4*banda(ruido(.6), 3, 12)[:n]*np.exp(-t*30))*.8*k).astype(np.float32)
-    def subida(d):
-        n = int(d*SR); t = np.arange(n)/SR; x = ruido(d); return (banda(x, 2, 10)*(t/d)**2*.8).astype(np.float32)
-    M.add(0, chuva_s(DUR), .35)
-    M.add(0, trovao(4), .5); M.add(rt(3.4), trovao(3), .4); M.add(rt(8.8), trovao(3), .35); M.add(rt(12.5), trovao(3), .3)
-    # A/B
-    M.add(rt(.3), zumbido(.8, 70, .4), .5); M.add(rt(1.0), fogo(1.2, 1.4), 1.0); M.add(rt(1.0), soco_fogo(1.0), .7)
-    M.add(rt(1.6), zumbido(1.4, 110, .8), .5); M.add(rt(2.3), estalo_raio(2.0), 1.1)
-    # C/D
-    M.add(rt(3.0), fogo(rt(14.0) - rt(3.0), .5), .35); M.add(rt(3.0), zumbido(rt(14.0) - rt(3.0), 90, .4), .3)
-    M.add(rt(4.3), soco_fogo(1.0), .9); M.add(rt(4.3), fogo(.8, 1.2), .8)
-    for h in (5.12, 5.36, 5.62):
-        M.add(rt(h) - .1, whoosh_c(.16), .8); M.add(rt(h), soco_fogo(1.1), 1.0)
-    M.add(rt(5.92), whoosh_c(.35, 1.2), .9); M.add(rt(6.15), estalo_raio(1.0), .9); M.add(rt(6.15), soco_fogo(1.2), .9)
-    M.add(rt(6.2), (banda(ruido(.6), 2, 8)*.6).astype(np.float32), .7)
-    # E
-    M.add(rt(7.05), whoosh_c(.3), .7); M.add(rt(7.35), expl(1.4, 1.0), .9); M.add(rt(7.35), estalo_raio(1.4), .9)
-    M.add(rt(7.62), whoosh_c(.4), .6)
-    for t0 in (7.9, 8.1): M.add(rt(t0), fogo(.3, 1.2), .9); M.add(rt(t0), whoosh_c(.25), .7)
-    for h in (8.15, 8.40): M.add(rt(h), expl(1.2, .9), .9); M.add(rt(h), soco_fogo(1.0), .8)
-    M.add(rt(8.55), soco_fogo(.6), .5)
-    # F
-    M.add(rt(9.4), fogo(rt(11.0) - rt(9.4), 1.0), .8); M.add(rt(9.6), zumbido(rt(11.0) - rt(9.6), 120, 1.0), .5)
-    M.add(rt(9.4), subida(rt(10.0) - rt(9.4)), .6); M.add(rt(10.0), estalo_raio(2.4), 1.2)
-    for t0 in (10.3, 10.55): M.add(rt(t0), whoosh_c(.2), .6)
-    # G
+    from motor.som2 import (Mix2, gravar, impacto, whoosh, fogo_sopro, fogo_lp, bola_fogo, explosao as expl, raio_estalo,
+                            eletrico, trovao, chuva, riser, reverso, silencio_tinido, taiko, caixa, metal, ostinato, pad,
+                            click, sub_drop)
+    M = Mix2(DUR, rev_dec=2.4); KZ, BR = -.4, .4      # Kenzo à esquerda, Bruno à direita
+    def golpe(t, k=1.0, pan=0.0, peso=1.0, s=None): M.add(t, impacto(k, peso, s), 1.0, pan=pan, largura=.3, rev=.18, chave=True)
+    # ambiente: chuva larga + trovões distantes
+    M.add(0, chuva(DUR), .55, largura=1, rev=0, pista="amb")
+    for t0, k, pn in ((0, .6, -.6), (rt(3.4), .5, .5), (rt(8.8), .45, -.3), (rt(12.5), .4, .6)):
+        M.add(t0, trovao(4, k), .8, pan=pn, largura=.8, rev=.4, pista="amb")
+    # A: manopla acende
+    M.add(rt(.3), eletrico(.8, 70, .5), .35, pan=0, largura=.4)
+    M.add(rt(.85), reverso(.15 + .0), .6)
+    M.add(rt(1.0), fogo_sopro(1.3, 1.2), 1.0, largura=.9, rev=.25); M.add(rt(1.0), sub_drop(.9, 80, 30), .9, chave=True)
+    # B: martelo + raio do céu
+    M.add(rt(1.6), eletrico(rt(2.3) - rt(1.6) + .3, 110, .8), .5, largura=.5)
+    M.add(rt(2.3) - .45, reverso(.45), .8, largura=.6)
+    M.add(rt(2.3), raio_estalo(2.6, 1.2), 1.1, largura=.9, rev=.35, chave=True)
+    # C/D: chamas de fundo (loop) + golpes
+    M.add(rt(3.0), fogo_lp(rt(14.0) - rt(3.0), .7), .45, pan=KZ, largura=.6)
+    M.add(rt(3.0), eletrico(rt(14.0) - rt(3.0), 90, .35), .3, pan=BR, largura=.6)
+    M.add(rt(4.3), fogo_sopro(.9, 1.1), .9, pan=KZ, largura=.6); M.add(rt(4.3), click(1.0), .6, pan=KZ)
+    for n, h in enumerate((5.12, 5.36, 5.62)):
+        M.add(rt(h) - .14, whoosh(.18, 1.0, 700, 4000), .8, pan=KZ*.5, largura=.4)
+        golpe(rt(h), 1.0, BR*.5, .8, n); M.add(rt(h), fogo_sopro(.35, .8, n), .6, pan=BR*.5)
+    M.add(rt(5.92), whoosh(.4, 1.2, 300, 3000), .9, pan=BR*.6, largura=.6)
+    golpe(rt(6.15), 1.2, KZ*.5, 1.3, 7); M.add(rt(6.15), raio_estalo(1.4, .9, 3), .8, pan=KZ*.5, largura=.6, rev=.3)
+    # E: raio no chão, pulo, bolas de fogo rebatidas
+    M.add(rt(7.05), whoosh(.3, 1.0, 400, 2500), .7, pan=BR)
+    M.add(rt(7.35), raio_estalo(1.6, 1.0, 5), 1.0, pan=BR*.3, largura=.9, rev=.3, chave=True)
+    M.add(rt(7.35), whoosh(.6, .9, 2000, 400), .7, pan=0, largura=1)          # raio correndo pelo chão
+    M.add(rt(7.62), whoosh(.45, .8, 300, 1800), .6, pan=KZ)
+    for q, t0 in enumerate((7.9, 8.1)): M.add(rt(t0), bola_fogo(.35, 1.0), .9, pan=KZ*.6, largura=.4)
+    for q, h in enumerate((8.15, 8.40)):
+        M.add(rt(h), expl(1.6, .8, 20 + q), .9, pan=(-.2, .25)[q], largura=.9, rev=.3, chave=True); golpe(rt(h), .7, BR*.4, .5, 30 + q)
+    # F: carga — riser, fogo crescendo, raio
+    M.add(rt(9.4), fogo_lp(rt(11.0) - rt(9.4), 1.2, 7), .8, pan=KZ, largura=.8)
+    M.add(rt(9.6), eletrico(rt(11.0) - rt(9.6), 120, 1.0), .55, pan=BR, largura=.8)
+    M.add(rt(9.4), riser(rt(11.0) - rt(9.4), .9), .7, largura=1, rev=.2)
+    M.add(rt(10.0), raio_estalo(2.2, 1.0, 9), 1.0, pan=BR, largura=.8, rev=.3, chave=True)
+    for t0 in (10.3, 10.55): M.add(rt(t0), whoosh(.22, .8), .6, pan=0, largura=.8)
+    # G: choque de feixes (centro, bem largo)
     d = rt(14.0) - rt(11.0)
-    M.add(rt(11.0), fogo(d, 1.4), 1.0); M.add(rt(11.0), zumbido(d, 140, 1.2), .7)
-    for i in range(12): M.add(rt(11.0) + i*d/12, estalo_raio(.4), .35)
-    M.add(rt(11.0), subida(d), .7)
-    M.add(rt(14.0), expl(2.5, 1.5), 1.2); M.add(rt(14.0), estalo_raio(2.0), .8)
-    # H/I
-    M.add(rt(14.4), zumbido(.8, 180, .8), .6); M.add(rt(14.75), fogo(.6, 1.0), .7)
-    M.add(rt(15.4), whoosh_c(.3, 1.2), .9); M.add(rt(15.6), expl(1.6, 1.3), 1.2); M.add(rt(15.6), estalo_raio(1.2), .9)
-    M.add(rt(16.1), expl(2.0, 1.0), 1.0)
-    for i in range(8): M.add(rt(16.15) + i*.09, soco_fogo(.5), .5)
-    # J/K
-    M.add(rt(18.3), zumbido(1.2, 60, .8), .6)
-    M.add(rt(19.0), whoosh_c(.5, 1.4), 1.0); M.add(rt(19.5), soco_fogo(1.0), .8); M.add(rt(19.8), estalo_raio(2.2), 1.2)
-    M.add(rt(20.45), fogo(1.0, 1.3), 1.0); M.add(rt(20.45), soco_fogo(1.0), .8)
-    M.add(rt(21.0), subida(rt(21.55) - rt(21.0)), .8); M.add(rt(21.58), trovao(2.5), .9)
-    # música: tambores de batalha + baixo + cordas
-    b = 60/140
+    M.add(rt(11.0), expl(1.2, .8, 40), .9, largura=1, rev=.3, chave=True)
+    M.add(rt(11.0), fogo_lp(d, 1.5, 8), .9, pan=KZ*.7, largura=1)
+    M.add(rt(11.0), eletrico(d, 140, 1.2), .6, pan=BR*.7, largura=1)
+    for i in range(14): M.add(rt(11.0) + i*d/14 + .05*np.sin(i*7), click(.7, i), .5, pan=np.sin(i*2.1)*.6)
+    M.add(rt(11.0), riser(d, 1.0, 41), .8, largura=1, rev=.2)
+    M.add(rt(14.0) - .35, reverso(.35, 1.2), .9, largura=1)
+    M.add(rt(14.0), expl(3.0, 1.6, 42), 1.2, largura=1, rev=.45, chave=True); M.add(rt(14.0), raio_estalo(2.0, .8, 43), .7, largura=1)
+    M.add(rt(14.0) + .5, silencio_tinido(1.6), 1.0)
+    # H/I: manopla roxa, soco no Bruno, coluna desaba
+    M.add(rt(14.4), eletrico(.8, 180, .8), .5, largura=.6); M.add(rt(14.75), fogo_sopro(.7, 1.0, 44), .8, largura=.8)
+    M.add(rt(15.4), whoosh(.35, 1.3, 300, 5000), .9, pan=KZ*.5, largura=.6)
+    golpe(rt(15.6), 1.4, BR*.4, 1.6, 45); M.add(rt(15.6), expl(2.0, 1.2, 46), 1.0, pan=BR*.4, largura=1, rev=.4)
+    M.add(rt(16.1), expl(2.4, 1.0, 47), 1.0, pan=BR*.7, largura=1, rev=.45, chave=True)
+    for i in range(10): M.add(rt(16.15) + i*.085, click(.6, 60 + i), .7, pan=BR*.7 + .1*np.sin(i))
+    # J/K: calmaria, martelo treme e volta, carga final
+    M.add(rt(18.3), eletrico(1.2, 60, .8), .6, pan=BR, largura=.4)
+    M.add(rt(19.0), whoosh(.6, 1.4, 250, 3000), 1.0, pan=BR*.8, largura=.8)
+    M.add(rt(19.5), click(1.2), .8, pan=BR); M.add(rt(19.5), sub_drop(.6, 90, 40), .8, pan=BR)
+    M.add(rt(19.8), raio_estalo(2.4, 1.1, 50), 1.1, pan=BR*.5, largura=1, rev=.4, chave=True)
+    M.add(rt(20.45), fogo_sopro(1.2, 1.3, 51), 1.0, pan=KZ*.6, largura=1, rev=.3)
+    M.add(rt(21.0), riser(rt(21.55) - rt(21.0), 1.2, 52), .9, largura=1)
+    M.add(rt(21.58), sub_drop(1.5, 70, 25, 1.3), 1.0, chave=True); M.add(rt(21.58), trovao(3, 1.0), 1.0, largura=1, rev=.5)
+    # música: 140 bpm, ré menor — taikos, caixa, ostinato grave, metais nos acentos
+    b = 60/140; D = [73.4, 73.4, 87.3, 73.4, 110.0, 73.4, 98.0, 87.3]
     for a0, a1 in ((3.0, 9.2), (11.0, 14.0), (19.5, 21.55)):
-        t_ = rt(a0)
-        while t_ < rt(a1): M.add(t_, taiko(1.0), .5, "mus"); M.add(t_ + b*.75, taiko(.5), .35, "mus"); M.add(t_ + b*1.5, taiko(.7), .4, "mus"); t_ += b*2
-    escala = [146.8, 174.6, 196.0, 220.0, 261.6, 293.7]
-    r = random.Random(3); t_ = rt(4.6)
-    while t_ < rt(9.0): M.add(t_, corda(r.choice(escala)*2, .4), .2, "mus"); t_ += b/2
-    M.add(rt(17.0), pad([73.4, 110, 146.8], rt(19.0) - rt(17.0), .5), .4, "mus")
-    gravar(saida, claro(M.final()))
+        t0 = rt(a0); fim = rt(a1)
+        while t0 < fim:
+            M.add(t0, taiko(1.0, 58), .55, pan=-.2, rev=.25, pista="mus"); M.add(t0 + b*.75, taiko(.5, 72), .35, pan=.25, rev=.25, pista="mus")
+            M.add(t0 + b*1.5, taiko(.7, 64), .45, pan=-.1, rev=.25, pista="mus"); M.add(t0 + b, caixa(.6), .3, pan=.15, rev=.3, pista="mus")
+            t0 += b*2
+        n = int((fim - rt(a0))/(b/4))
+        M.add(rt(a0), ostinato(D, b/4, n), .55, largura=.6, rev=.15, pista="mus")
+    for t0, f in ((rt(3.0), 146.8), (rt(6.15), 174.6), (rt(11.0), 146.8), (rt(19.5), 220.0), (rt(20.45), 293.7)):
+        M.add(t0, metal(f, .9), .5, largura=.8, rev=.35, pista="mus")
+    M.add(rt(17.0), pad([73.4, 110, 146.8, 174.6], rt(19.0) - rt(17.0)), .7, largura=1, rev=.5, pista="mus")
+    gravar(saida, M.final())
 
 if __name__ == "__main__":
     if sys.argv[1] == "still": FILME.still(float(sys.argv[2]), sys.argv[3])
