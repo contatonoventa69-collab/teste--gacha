@@ -174,21 +174,107 @@ def corpo(kind, vista, pose, expr="neutro", T=0.0, piscar=False, **kw):
     itens.append((-60, f'<g transform="translate(0,{dy:.1f})">{_quadril(pal | {"calca": pal["calca"]}, vista)}</g>'))
     itens.append((-15, tr))
     itens.append((6, cab))
-    # ----- braços
+    # ----- braços (+ arma na mão)
     maos = {}
     for lado, chave in ((-1, "d"), (1, "e")):
-        a = dict(DEF_BRACO); a.update(pose.get(chave, {}))
-        S0 = (lado*OMBRO[0], OMBRO[1] + dy, 0.0)
-        S0 = E._rot_y(S0, (0, 0, 0), giro)
-        est = 1 + a.get("est", 0.0)                       # stretch do golpe (squash & stretch / smear)
-        S, El, W, v, b = E.membro(S0, L_BRACO[0]*est, L_BRACO[1]*est, a["lev"], a["fle"], a["dobra"], a["tor"], lado, "frente", giro)
-        if inc:
-            S, El, W = inclina(S), inclina(El), inclina(W)
-            v = E._rot_x(v, (0, 0, 0), -inc); b = E._rot_x(b, (0, 0, 0), -inc)
-        pr, svg, palma = E.braco((S, El, W, v, b), vista, pal, a.get("mao", "relaxada"), pal.get("manga_frac", 1.0))
+        a, ch = _cadeia_braco(pose, chave, lado)
+        pr, svg, palma = E.braco(ch, vista, pal, a.get("mao", "relaxada"), pal.get("manga_frac", 1.0))
+        arma = pose.get("arma")
+        if arma and arma.get("mao", "d") == chave:
+            arma = dict(arma, _inc=pose.get("inc", 0.0))
+            P3 = _espada3d(ch, arma)
+            maos[chave + "_ponta"] = E.proj(P3["ponta"], vista)[:2]; maos[chave + "_guarda"] = E.proj(P3["guarda"], vista)[:2]
+            itens.append((pr - .01, _espada_svg(P3, vista, arma, kind)))
         itens.append((pr, svg)); maos[chave] = palma
+        # de lado, o braço de LÁ some atrás da cabeça; mas o que passa à frente do rosto (golpe) tem que aparecer:
+        # cópia recortada só na faixa à frente da testa, por cima da cabeça (o tronco continua cobrindo o ombro)
+        if vista == "lado" and pr < 0 and ch[2][2] > 30:
+            k = CH.uid(); xf = 262 + 0.0
+            defs += f'<clipPath id="{k}"><rect x="{xf}" y="-400" width="2000" height="{400 + OMBRO[1] + dy:.0f}"/></clipPath>'
+            itens.append((7, f'<g clip-path="url(#{k})">{svg}</g>'))
     itens.sort(key=lambda t: t[0])
     return defs, "".join(s for _, s in itens), maos
+
+
+# ------------------------------------------------------------------ geometria reaproveitável (desenho, rastros, contato)
+def _cadeia_braco(pose, chave, lado):
+    giro = pose.get("giro", 0.0); inc = pose.get("inc", 0.0); dy = pose.get("dy", 0.0)
+    hip_c = (0.0, QUADRIL[1] + dy, 0.0)
+    a = dict(DEF_BRACO); a.update(pose.get(chave, {}))
+    S0 = E._rot_y((lado*OMBRO[0], OMBRO[1] + dy, 0.0), (0, 0, 0), giro)
+    est = 1 + a.get("est", 0.0)                       # stretch do golpe (squash & stretch / smear)
+    S, El, W, v, b = E.membro(S0, L_BRACO[0]*est, L_BRACO[1]*est, a["lev"], a["fle"], a["dobra"], a["tor"], lado, "frente", giro)
+    if inc:
+        S, El, W = (E._rot_x(p, hip_c, -inc) for p in (S, El, W))
+        v = E._rot_x(v, (0, 0, 0), -inc); b = E._rot_x(b, (0, 0, 0), -inc)
+    return a, (S, El, W, v, b)
+
+L_ESPADA = 170
+def _espada3d(ch, arma):
+    """lâmina presa no punho: pulso=0 continua o antebraço (estocada); 90 = perpendicular (guarda); rol gira em volta do antebraço."""
+    S, El, W, v, b = ch
+    n = E._norm(E._add(b, v, -E._dot(b, v)))                 # perpendicular ao antebraço, no plano da dobra
+    if arma.get("rol"): n = E._rodr(n, v, arma["rol"])
+    if "ang" in arma:   # direção absoluta no corpo: ang 0 = para a frente, 90 = para cima, 180 = para trás, -90 = para baixo
+        a, l = math.radians(arma["ang"]), math.radians(arma.get("lat", 0.0))
+        d = (math.sin(l), -math.sin(a)*math.cos(l), math.cos(a)*math.cos(l))
+        if arma.get("_inc"): d = E._rot_x(d, (0, 0, 0), -arma["_inc"])
+    else:
+        w = math.radians(arma.get("pulso", 80))
+        d = E._norm(E._add(E._add((0, 0, 0), v, math.cos(w)), n, math.sin(w)))
+    G = E._add(W, v, 13)
+    return dict(pomo=E._add(G, d, -18), guarda=E._add(G, d, 13), ponta=E._add(G, d, 13 + arma.get("L", L_ESPADA)), dir=d, G=G)
+
+ESPADA_COR = {"kenzo": ("#D8B24A", "#6A4A10"), "bruno": ("#A8AEB8", "#4A505A")}
+def _espada_svg(P3, vista, arma, kind):
+    pp = {k: E.proj(P3[k], vista) for k in ("pomo", "guarda", "ponta", "G")}
+    gx, gy = pp["guarda"][:2]; tx, ty = pp["ponta"][:2]; px, py = pp["pomo"][:2]
+    dx, dy = tx - gx, ty - gy; l = math.hypot(dx, dy) or 1; ux, uy = dx/l, dy/l; nx, ny = -uy, ux
+    w = 6.5
+    ga, gl = ESPADA_COR.get(kind, ESPADA_COR["bruno"])
+    o = f'<path d="M{px:.1f} {py:.1f} L{gx:.1f} {gy:.1f}" stroke="#1A1008" stroke-width="12" stroke-linecap="round"/>'
+    o += f'<path d="M{px:.1f} {py:.1f} L{gx:.1f} {gy:.1f}" stroke="#4A2C18" stroke-width="7.5" stroke-linecap="round"/>'
+    ponta2 = (tx - ux*min(30, l*.25), ty - uy*min(30, l*.25))
+    lam = (f"M{gx+nx*w:.1f} {gy+ny*w:.1f} L{ponta2[0]+nx*w*.9:.1f} {ponta2[1]+ny*w*.9:.1f} L{tx:.1f} {ty:.1f} "
+           f"L{ponta2[0]-nx*w*.9:.1f} {ponta2[1]-ny*w*.9:.1f} L{gx-nx*w:.1f} {gy-ny*w:.1f}Z")
+    o += f'<path d="{lam}" fill="#C9D2E0" stroke="#3A4250" stroke-width="2.2" stroke-linejoin="round"/>'
+    o += f'<path d="M{gx+nx*w*.35:.1f} {gy+ny*w*.35:.1f} L{ponta2[0]+nx*w*.3:.1f} {ponta2[1]+ny*w*.3:.1f} L{tx:.1f} {ty:.1f}" stroke="#FFFFFF" stroke-width="2.4" fill="none" opacity=".85"/>'
+    # guarda (cruzeta) perpendicular à lâmina na tela
+    c = 19
+    o += f'<path d="M{gx+nx*c:.1f} {gy+ny*c:.1f} L{gx-nx*c:.1f} {gy-ny*c:.1f}" stroke="{gl}" stroke-width="10" stroke-linecap="round"/>'
+    o += f'<path d="M{gx+nx*c:.1f} {gy+ny*c:.1f} L{gx-nx*c:.1f} {gy-ny*c:.1f}" stroke="{ga}" stroke-width="5.5" stroke-linecap="round"/>'
+    o += f'<circle cx="{px:.1f}" cy="{py:.1f}" r="6.5" fill="{ga}" stroke="{gl}" stroke-width="2"/>'
+    return o
+
+def espada_solta(x, y, ang, s, kind="bruno"):
+    """espada fora da mão (desarme): centro em x,y (mundo), ângulo em graus (0 = ponta para cima)."""
+    a = math.radians(ang); d = (math.sin(a), -math.cos(a), 0.0)
+    G = (0.0, 0.0, 0.0)
+    P3 = dict(pomo=E._add(G, d, -18), guarda=E._add(G, d, 13), ponta=E._add(G, d, 13 + L_ESPADA), G=G)
+    P3 = {k: (v[0] + 200, v[1], v[2]) for k, v in P3.items()}
+    svg = _espada_svg({k: (v[0] - 200, v[1], v[2]) for k, v in P3.items()}, "frente", {}, kind)
+    return f'<g transform="translate({x:.1f},{y:.1f}) scale({s:.4f}) translate(-200,0)">{svg}</g>'
+
+def pontos(kind, vista, pose, x, y, s, flip=False, rot=0.0):
+    """só a geometria (sem desenhar): mãos, ponta/guarda da espada e cabeça na tela — para rastros e contato."""
+    out = {}
+    for lado, chave in ((-1, "d"), (1, "e")):
+        a, ch = _cadeia_braco(pose, chave, lado)
+        hx, hy = E.proj(ch[2], vista)[:2]; vp = E.proj(E._add((0, 0, 0), ch[3], 1), vista)
+        out[chave] = (hx + (vp[0]-E.CX)*18, hy + vp[1]*18)
+        arma = pose.get("arma")
+        if arma and arma.get("mao", "d") == chave:
+            arma = dict(arma, _inc=pose.get("inc", 0.0))
+            P3 = _espada3d(ch, arma)
+            out[chave + "_ponta"] = E.proj(P3["ponta"], vista)[:2]; out[chave + "_guarda"] = E.proj(P3["guarda"], vista)[:2]
+    sq = pose.get("sq", 1.0); sx = 1/math.sqrt(sq) if sq != 1 else 1.0
+    def tela(p):
+        px, py = p
+        if flip: px = 400 - px
+        px, py = (px-200)*s*sx, (py-806)*s*sq
+        a = math.radians(rot)
+        return (x + px*math.cos(a) - py*math.sin(a), y + px*math.sin(a) + py*math.cos(a))
+    return {k: tela(v) for k, v in out.items()}
 
 def boneco(kind, vista, pose, expr, x, y, s, flip=False, rot=0.0, T=0.0, piscar=None, respira=True, sombra=True, **kw):
     """posiciona o corpo (pés em x,y). Devolve (defs, svg, maos_tela)."""

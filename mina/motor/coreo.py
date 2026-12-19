@@ -1,0 +1,124 @@
+"""Mina V3 — ferramentas de COREOGRAFIA de luta (sobre motor/boneco.py e motor/acoes.py).
+
+Pesquisa aplicada (fontes no histórico do projeto):
+  * ação → reação: cada golpe tem uma resposta legível (bloqueio, esquiva, impacto), nunca dois golpes ‘no vazio’;
+  * combos por MOMENTO: o giro de um golpe carrega o próximo (jab → direto → gancho; corte descendente → ascendente);
+  * separação/compensação: um passo antes ou depois do golpe dá peso; o corpo torce (giro) e inclina;
+  * esquivas clássicas: slip, pêndulo (snap back), abaixar (duck) e contra-atacar;
+  * impacto: hit-stop de 2–4 quadros, follow-through e recuperação mais longa que o golpe;
+  * espada: arcos limpos (sem ‘dente’), smear só no trecho rápido, lâmina nunca de ponta para a câmera no auge,
+    aparar = 4–8 quadros, cruzar lâminas com faíscas no ponto exato de contato.
+"""
+import math
+from . import boneco as BN, esqueleto as E, acoes as AC
+from .nucleo import seg, clamp
+
+# ------------------------------------------------------------------ pés no chão
+def _alt(p):
+    L1, L2 = BN.L_PERNA
+    a = math.radians(p.get("fle", 0)); b = math.radians(p.get("fle", 0) - p.get("dobra", 0))
+    return (L1*math.cos(a) + L2*math.cos(b))*math.cos(math.radians(p.get("lev", 0)))
+
+def assentar(pose):
+    """quadril na altura certa para o pé mais baixo tocar o chão (+ ‘pulo’ = altura extra)."""
+    L = sum(BN.L_PERNA)
+    pd, pe = pose.get("pd", {}), pose.get("pe", {})
+    pose = dict(pose)
+    pose["dy"] = L - max(_alt(pd), _alt(pe)) - pose.get("pulo", 0.0)
+    return pose
+
+# ------------------------------------------------------------------ IK por busca (sem dependências)
+_CACHE = {}
+def ik(lado, alvo, pose_corpo=None, base=None, cotovelo=None, est_max=.6, mao="punho"):
+    """ângulos do braço (lev, fle, dobra, tor, est) para o punho chegar em ‘alvo’ (x, y, z no espaço do corpo,
+    já com giro/inc da pose_corpo). ‘base’ = pose de partida (arcos naturais); ‘cotovelo’ = ponto sugerido."""
+    pc = pose_corpo or {}
+    chave = (lado, tuple(round(v, 1) for v in alvo), repr(sorted((k, v) for k, v in pc.items() if not isinstance(v, dict))),
+             repr(base), repr(cotovelo), est_max)
+    if chave in _CACHE: return dict(_CACHE[chave], mao=mao)
+    nome = "d" if lado < 0 else "e"
+    x = dict(lev=10, fle=40, dobra=90, tor=30, est=0.0)
+    if base: x.update({k: v for k, v in base.items() if k in x})
+    def custo(q):
+        p = dict(pc); p[nome] = q
+        _, (S, El, W, v, b) = BN._cadeia_braco(p, nome, lado)
+        c = (W[0]-alvo[0])**2 + (W[1]-alvo[1])**2 + (W[2]-alvo[2])**2
+        c += 900*q["est"]**2 + (1e6 if q["est"] > est_max or q["est"] < 0 else 0)
+        c += 1e6*(q["dobra"] < -5) + 1e6*(q["dobra"] > 150)
+        if cotovelo: c += .3*((El[0]-cotovelo[0])**2 + (El[1]-cotovelo[1])**2 + (El[2]-cotovelo[2])**2)
+        if base: c += .02*sum((q[k]-base.get(k, q[k]))**2 for k in ("lev", "fle", "tor"))
+        return c
+    passo = dict(lev=20, fle=20, dobra=20, tor=20, est=.1)
+    best = custo(x)
+    for _ in range(60):
+        melhorou = False
+        for k in passo:
+            for sgn in (1, -1):
+                y = dict(x); y[k] += sgn*passo[k]; c = custo(y)
+                if c < best: best, x, melhorou = c, y, True
+        if not melhorou:
+            passo = {k: v*.5 for k, v in passo.items()}
+            if max(passo.values()) < .05: break
+    _CACHE[chave] = x
+    return dict(x, mao=mao)
+
+# ------------------------------------------------------------------ tempo: hit-stop e câmera lenta
+class Tempo:
+    """tempo real -> tempo da animação. congelas=[(t_anim, quadros)] (hit-stop); lentos=[(t_anim0, t_anim1, fator)]."""
+    def __init__(self, congelas=(), lentos=(), fim=30.0):
+        dt = 1/600; a = 0.0; r = 0.0; tab = [(0.0, 0.0)]; pend = sorted(congelas); hold = 0.0
+        while r < fim:
+            if hold > 0: hold -= dt
+            else:
+                v = 1.0
+                for t0, t1, fa in lentos:
+                    if t0 <= a < t1: v = min(v, fa)
+                na = a + v*dt
+                if pend and a <= pend[0][0] < na + 1e-9:
+                    na = pend[0][0]; hold = pend[0][1]/30; pend.pop(0)
+                a = na
+            r += dt; tab.append((r, a))
+        self.tab = tab; self.dt = dt
+    def __call__(self, t):
+        i = min(len(self.tab)-2, max(0, int(t/self.dt)))
+        (r0, a0), (r1, a1) = self.tab[i], self.tab[i+1]
+        return a0 + (a1-a0)*clamp((t-r0)/(r1-r0 or 1))
+    def real(self, ta):
+        """primeiro instante real em que a animação chega em ta (para posicionar som e câmera)."""
+        for r, a in self.tab:
+            if a >= ta - 1e-6: return r
+        return self.tab[-1][0]
+
+# ------------------------------------------------------------------ rastros (smear) e contato
+def rastro(pts, w0=26, cor="#FFFFFF", op=.55):
+    """fita que afina do ponto atual para trás (pts[0] = agora)."""
+    if len(pts) < 2: return ""
+    esq, dir_ = [], []
+    for i, p in enumerate(pts):
+        a = pts[max(0, i-1)]; b = pts[min(len(pts)-1, i+1)]
+        tx, ty = b[0]-a[0], b[1]-a[1]; l = math.hypot(tx, ty) or 1; nx, ny = -ty/l, tx/l
+        w = w0*(1 - i/(len(pts)-1))**1.2/2
+        esq.append((p[0]+nx*w, p[1]+ny*w)); dir_.append((p[0]-nx*w, p[1]-ny*w))
+    d = "M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in esq + dir_[::-1]) + "Z"
+    return f'<path d="{d}" fill="{cor}" opacity="{op}"/>'
+
+def faixa(lam_a, lam_b, cor="#DDEBFF", op=.5):
+    """smear de espada: área varrida entre duas posições da lâmina (lista de (guarda, ponta) do mais novo ao mais velho)."""
+    if len(lam_a) < 2: return ""
+    o = ""
+    n = len(lam_a)
+    for i in range(n-1):
+        (g0, p0), (g1, p1) = lam_a[i], lam_a[i+1]
+        a = op*(1 - i/(n-1))**1.5
+        o += (f'<path d="M{g0[0]:.1f} {g0[1]:.1f} L{p0[0]:.1f} {p0[1]:.1f} L{p1[0]:.1f} {p1[1]:.1f} L{g1[0]:.1f} {g1[1]:.1f}Z" '
+              f'fill="{cor}" opacity="{a:.3f}"/>')
+    return o
+
+def cruza(a0, a1, b0, b1):
+    """ponto de cruzamento de dois segmentos (ou None)."""
+    d = (a1[0]-a0[0])*(b1[1]-b0[1]) - (a1[1]-a0[1])*(b1[0]-b0[0])
+    if abs(d) < 1e-6: return None
+    u = ((b0[0]-a0[0])*(b1[1]-b0[1]) - (b0[1]-a0[1])*(b1[0]-b0[0]))/d
+    v = ((b0[0]-a0[0])*(a1[1]-a0[1]) - (b0[1]-a0[1])*(a1[0]-a0[0]))/d
+    if 0 <= u <= 1 and 0 <= v <= 1: return (a0[0]+u*(a1[0]-a0[0]), a0[1]+u*(a1[1]-a0[1]))
+    return None
