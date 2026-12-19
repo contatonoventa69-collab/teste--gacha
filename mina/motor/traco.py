@@ -199,13 +199,15 @@ def boneco(kind, vista, pose, expr, x, y, s, flip=False, rot=0.0, T=0.0, piscar=
     return "", o, {k: tela(v) for k, v in maos.items()}
 
 # ------------------------------------------------------------------ cenário
-def cenario(pes_y, x0=-2500, x1=3600, ceu_y=-2500, laje=(-600, 1700)):
+CORES_CINZA = dict(ceu=("#5E5E5E", "#454545"), m=("#555555", "#4A4A4A", "#3D3D3D"), mato="#2C2C2C",
+                   chao="#2E2E2E", laje=("#B4B4B4", "#7C7C7C", "#9C9C9C"))
+def cenario(pes_y, x0=-2500, x1=3600, ceu_y=-2500, laje=(-600, 1700), cores=None, extra_ceu=""):
     """céu cinza em degradê, três camadas de montanha, mato escuro e uma laje de pedra clara sob os pés (mundo)."""
     import random
-    rnd = random.Random(7)
-    g = (f'<defs><linearGradient id="ceuTG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5E5E5E"/>'
-         f'<stop offset="1" stop-color="#454545"/></linearGradient></defs>'
-         f'<rect x="{x0}" y="{ceu_y}" width="{x1-x0}" height="{pes_y - ceu_y + 600}" fill="url(#ceuTG)"/>')
+    rnd = random.Random(7); C = dict(CORES_CINZA, **(cores or {}))
+    g = (f'<defs><linearGradient id="ceuTG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{C["ceu"][0]}"/>'
+         f'<stop offset="1" stop-color="{C["ceu"][1]}"/></linearGradient></defs>'
+         f'<rect x="{x0}" y="{ceu_y}" width="{x1-x0}" height="{pes_y - ceu_y + 600}" fill="url(#ceuTG)"/>') + extra_ceu
     def serra(base, alt, passo, cor, seed):
         r = random.Random(seed); pts = [(x0, base)]; x = x0
         while x < x1:
@@ -214,9 +216,9 @@ def cenario(pes_y, x0=-2500, x1=3600, ceu_y=-2500, laje=(-600, 1700)):
         pts += [(x1, base), (x1, base + 3000), (x0, base + 3000)]
         d = "M" + " L".join(f"{a:.0f} {b:.0f}" for a, b in pts) + "Z"
         return f'<path d="{d}" fill="{cor}" stroke="{cor}" stroke-width="30" stroke-linejoin="round"/>'
-    g += serra(pes_y - 520, 1100, 620, "#555555", 1)
-    g += serra(pes_y - 300, 700, 420, "#4A4A4A", 2)
-    g += serra(pes_y - 130, 380, 280, "#3D3D3D", 3)
+    g += serra(pes_y - 520, 1100, 620, C["m"][0], 1)
+    g += serra(pes_y - 300, 700, 420, C["m"][1], 2)
+    g += serra(pes_y - 130, 380, 280, C["m"][2], 3)
     # mato: tufos pontudos escuros
     tufos = ""
     x = x0
@@ -227,13 +229,13 @@ def cenario(pes_y, x0=-2500, x1=3600, ceu_y=-2500, laje=(-600, 1700)):
         for i in range(n):
             px = x + w*(i + .5)/n; d += f" L{px:.0f} {by - h*(.5 + rnd.random()*.5):.0f} L{x + w*(i+1)/n:.0f} {by - h*.15:.0f}"
         d += f" L{x+w:.0f} {by+40:.0f} L{x:.0f} {by+40:.0f}Z"
-        tufos += f'<path d="{d}" fill="#2C2C2C"/>'
+        tufos += f'<path d="{d}" fill="{C["mato"]}"/>'
         x += w*(.5 + rnd.random()*.8)
     g += tufos
-    g += f'<rect x="{x0}" y="{pes_y - 10}" width="{x1-x0}" height="2000" fill="#2E2E2E"/>'
+    g += f'<rect x="{x0}" y="{pes_y - 10}" width="{x1-x0}" height="2000" fill="{C["chao"]}"/>'
     # laje de pedra (topo claro, face mais escura)
     lx0, lx1 = laje
-    g += (f'<path d="M{lx0} {pes_y+20} L{lx0+60} {pes_y-14} L{lx1-80} {pes_y-22} L{lx1} {pes_y+8} L{lx1-40} {pes_y+170} L{lx1-300} {pes_y+230} L{lx0+260} {pes_y+215} L{lx0+30} {pes_y+160}Z" fill="#7C7C7C"/>'
-          f'<path d="M{lx0} {pes_y+20} L{lx0+60} {pes_y-14} L{lx1-80} {pes_y-22} L{lx1} {pes_y+8} Z" fill="#B4B4B4"/>'
-          f'<path d="M{lx0+200} {pes_y+2} L{lx0+520} {pes_y-4} M{lx1-500} {pes_y-6} L{lx1-260} {pes_y-2}" stroke="#9C9C9C" stroke-width="5" stroke-linecap="round"/>')
+    g += (f'<path d="M{lx0} {pes_y+20} L{lx0+60} {pes_y-14} L{lx1-80} {pes_y-22} L{lx1} {pes_y+8} L{lx1-40} {pes_y+170} L{lx1-300} {pes_y+230} L{lx0+260} {pes_y+215} L{lx0+30} {pes_y+160}Z" fill="{C["laje"][1]}"/>'
+          f'<path d="M{lx0} {pes_y+20} L{lx0+60} {pes_y-14} L{lx1-80} {pes_y-22} L{lx1} {pes_y+8} Z" fill="{C["laje"][0]}"/>'
+          f'<path d="M{lx0+200} {pes_y+2} L{lx0+520} {pes_y-4} M{lx1-500} {pes_y-6} L{lx1-260} {pes_y-2}" stroke="{C["laje"][2]}" stroke-width="5" stroke-linecap="round"/>')
     return g
