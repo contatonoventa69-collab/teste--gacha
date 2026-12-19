@@ -35,9 +35,24 @@ def tubo(pts, w=None):
         (ax, ay), (bx, by), (cx, cy) = pts; qx, qy = 2*bx - (ax + cx)/2, 2*by - (ay + cy)/2
         d = f"M{ax:.1f} {ay:.1f} Q{qx:.1f} {qy:.1f} {cx:.1f} {cy:.1f}"
     else: d = "M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in pts)
-    return (f'<path d="{d}" fill="none" stroke="{TINTA}" stroke-width="{w + 3:.1f}" stroke-linecap="round" stroke-linejoin="round"/>'
-            f'<path d="{d}" fill="none" stroke="#3B4250" stroke-width="{w*.7:.1f}" stroke-linecap="round" stroke-linejoin="round"/>'
-            f'<path d="{d}" fill="none" stroke="#9AA6BA" stroke-width="{w*.22:.1f}" stroke-linecap="round" stroke-linejoin="round" transform="translate({w*.12:.1f},{-w*.16:.1f})" opacity=".9"/>')
+    L = 'fill="none" stroke-linecap="round" stroke-linejoin="round"'
+    return (f'<path d="{d}" {L} stroke="{TINTA}" stroke-width="{w + 4:.1f}"/>'
+            f'<path d="{d}" {L} stroke="#3E4656" stroke-width="{w*.74:.1f}"/>'
+            f'<path d="{d}" {L} stroke="#232833" stroke-width="{w*.34:.1f}" transform="translate({-w*.1:.1f},{w*.16:.1f})" opacity=".85"/>'
+            f'<path d="{d}" {L} stroke="#8F9BB0" stroke-width="{w*.3:.1f}" transform="translate({w*.08:.1f},{-w*.12:.1f})" opacity=".8"/>'
+            f'<path d="{d}" {L} stroke="#E6EEFA" stroke-width="{w*.1:.1f}" transform="translate({w*.13:.1f},{-w*.2:.1f})" opacity=".85"/>')
+def tronco3(hip, neck, w):
+    """tronco afunilado (peito largo → quadril estreito) com volume: uma cápsula lisa, sem emenda."""
+    (hx, hy), (nx, ny) = hip, neck; dx, dy = nx - hx, ny - hy; n = math.hypot(dx, dy) or 1; px, py = -dy/n, dx/n
+    a, b = w*.5, w*.66   # meia-largura no quadril e no peito
+    mx, my = hx + dx*.62, hy + dy*.62
+    d = (f"M{hx + px*a:.1f} {hy + py*a:.1f} Q{mx + px*b*1.08:.1f} {my + py*b*1.08:.1f} {nx + px*b*.8:.1f} {ny + py*b*.8:.1f} "
+         f"A{b*.8:.1f} {b*.8:.1f} 0 0 0 {nx - px*b*.8:.1f} {ny - py*b*.8:.1f} "
+         f"Q{mx - px*b*1.08:.1f} {my - py*b*1.08:.1f} {hx - px*a:.1f} {hy - py*a:.1f} A{a:.1f} {a:.1f} 0 0 0 {hx + px*a:.1f} {hy + py*a:.1f}Z")
+    return (f'<path d="{d}" fill="#3E4656" stroke="{TINTA}" stroke-width="4" stroke-linejoin="round"/>'
+            + tubo([(hx + px*a*.35, hy + py*a*.35), (nx + px*b*.4, ny + py*b*.4)], w*.18).split("/>", 1)[0] + "/>"
+            + f'<path d="M{hx - px*a*.45:.1f} {hy - py*a*.45:.1f} L{nx - px*b*.45:.1f} {ny - py*b*.45:.1f}" stroke="#232833" stroke-width="{w*.28:.1f}" stroke-linecap="round" opacity=".7"/>'
+            + f'<path d="M{hx + px*a*.5:.1f} {hy + py*a*.5:.1f} L{nx + px*b*.5:.1f} {ny + py*b*.5:.1f}" stroke="#B4C0D4" stroke-width="{w*.12:.1f}" stroke-linecap="round" opacity=".8"/>')
 def junta(q, r=None):
     return ""   # corpo liso: juntas escondidas dentro do tubo contínuo
     r = r or RG.LW*.62; return f'<circle cx="{q[0]:.1f}" cy="{q[1]:.1f}" r="{r:.1f}" fill="url(#esf3)" stroke="{TINTA}" stroke-width="2.5"/>'
@@ -64,7 +79,7 @@ TEMPO = CO.Tempo(congelas=[(t, int(round(n*min(1, esc(t) + .2)))) for t, _, _, n
 def rt(ta): return TEMPO.real(ta)
 FR.TEMPO, FR.rt = TEMPO, rt
 OFF = 1.1                                # gancho de trailer antes da história
-END_A = 56.4
+END_A = 54.8
 DUR = round(rt(END_A), 3)
 
 # ================================================================== pose 360°: giro, profundidade, levitação
@@ -98,6 +113,10 @@ def pose(kind, ta):
     xs = v["face"]*math.cos(v["spin"]*math.pi); sgn = 1 if xs >= 0 else -1
     vp, _ = chave_em(KS, ta - .05); vel = (v["x"] - vp["x"])/.05*sgn/K           # u/s, + = para a frente
     jy, lev = v["jy"], v["lev"]
+    vl, _ = chave_em(KS, ta - .06)   # acompanhamento: membros chegam depois do corpo (fluidez)
+    for c in ("ga", "fa", "sa", "gr", "fr"):
+        if v[c] is not None and vl[c] is not None: v[c] = .74*v[c] + .26*vl[c]
+    v["bend"] += clamp(vel/900, -1, 1)*7
     if corre is not None:
         ph = abs(v["x"] - corre)/(2*76)*math.pi
         feet = [(-38*math.cos(ph), -max(0, math.sin(ph))*32, -18*max(0, math.sin(ph))),
@@ -507,7 +526,7 @@ def boneco(kind, ta, tr, ta_exp=None):
     for j in (0, 1):
         fx_, fy_, fa = p["feet"][j]
         o += tubo([p["hip"], p["knees"][j], (fx_, fy_)]) + junta(p["knees"][j]) + RG._sapato(fx_, fy_, fa)
-    o += tubo([p["hip"], p["neck"]], RG.LW*1.25) + junta(p["hip"], RG.LW*.75) + junta(p["neck"], RG.LW*.6)
+    o += tronco3(p["hip"], p["neck"], RG.LW*1.5)
     hx, hy = p["head"]; k = RG.CAB_R/TR.R_CAB
     cab = TR._cabeca(kind, 205, 222, "lado", ex, pisc, p["mola"]) + '<circle cx="205" cy="222" r="140" fill="url(#cab3)"/>'
     if kind == "bruno":
@@ -754,12 +773,41 @@ def fundo(cam, tr, ta):
         o += cam.paral(tr, f'<rect x="-1500" y="-1500" width="4100" height="5000" fill="#BFE4FF" opacity="{.55*fl:.2f}"/>', 0.0)
         o += cam.paral(tr, raio((300 + 400*math.sin(ta*7), -600), (200 + 300*math.cos(ta*5), 900), int(ta*10), 1.2, 3), .2)
     o += cam.paral(tr, f'<g transform="translate({-40*tr:.0f},0)">{FR.NUV1}</g>', .15)
+    o += cam.paral(tr, lua_ceu(ta), 0.02)
     o += cam.paral(tr, FR.SERRA, .3) + cam.paral(tr, f'<g transform="translate({-80*tr:.0f},0)">{FR.NUV2}</g>', .4)
     o += cam.paral(tr, FR.RUINAS, .65)
     cx, cy, z, _ = cam.estado(tr); x0, x1 = cx - 560/z, cx + 560/z
     o += FR.CHAO + marcas_chao(ta) + "".join(d.svg(ta, x0, x1) for d in DESTRUT) + "".join(d.poeira(ta) for d in DESTRUT)
     if fl > 0: o += f'<rect x="-6000" y="{FLOOR}" width="12000" height="4000" fill="#BFE4FF" opacity="{.18*fl:.2f}"/>'
     return DEFS + o
+def rastros(ta):
+    """arcos de movimento (smear) atrás de punhos e martelo quando o golpe é rápido."""
+    o = ""
+    for kind, cor in (("kenzo", "#FFC070"), ("bruno", "#A8ECFF")):
+        for q in (0, 1):
+            pts = [punho_w(ta - i*.014, q, kind) for i in range(7)]
+            v = math.dist(pts[0], pts[3])
+            if v < 70: continue
+            k = min(1, (v - 70)/160)
+            for i in range(6):
+                (x0, y0), (x1, y1) = pts[i], pts[i + 1]
+                o += (f'<line x1="{x0:.0f}" y1="{y0:.0f}" x2="{x1:.0f}" y2="{y1:.0f}" stroke="{cor}" stroke-width="{(30 - 4.5*i)*k:.1f}" '
+                      f'stroke-linecap="round" opacity="{.55*(1 - i/6)*k:.2f}"/>')
+    return o
+def lua_ceu(ta):
+    """lua minguante com halo, crateras e estrelas (fica no céu, quase sem paralaxe)."""
+    k = (1 - seg(ta, 52.8, 54.5))*(1 - .7*ceu_fogo(ta))
+    if k <= 0: return ""
+    r = random.Random(3); est = "".join(f'<circle cx="{r.uniform(-300, 1400):.0f}" cy="{r.uniform(-500, 700):.0f}" r="{r.uniform(1.5, 4):.1f}" fill="#DDE8FF" opacity="{r.uniform(.3, .9)*k:.2f}"/>' for _ in range(70))
+    X, Y, R = 760, 360, 100
+    return (est + f'<defs><mask id="luaM"><rect x="0" y="-400" width="1400" height="1200" fill="#000"/><circle cx="{X}" cy="{Y}" r="{R}" fill="#fff"/>'
+            f'<circle cx="{X + 52}" cy="{Y - 22}" r="{R*.98:.0f}" fill="#000"/></mask>'
+            f'<radialGradient id="luaH"><stop offset="0" stop-color="#CFE0FF" stop-opacity=".35"/><stop offset="1" stop-color="#CFE0FF" stop-opacity="0"/></radialGradient></defs>'
+            f'<circle cx="{X - 30}" cy="{Y}" r="{R*3.2:.0f}" fill="url(#luaH)" opacity="{k:.2f}"/>'
+            f'<circle cx="{X}" cy="{Y}" r="{R}" fill="#1A2436" opacity="{.35*k:.2f}"/>'   # parte escura (luz cinérea)
+            f'<g mask="url(#luaM)" opacity="{k:.2f}"><circle cx="{X}" cy="{Y}" r="{R}" fill="#F4F1E4"/>'
+            f'<circle cx="{X - 60}" cy="{Y - 30}" r="16" fill="#D8D3C0"/><circle cx="{X - 72}" cy="{Y + 35}" r="11" fill="#D8D3C0"/>'
+            f'<circle cx="{X - 40}" cy="{Y + 70}" r="9" fill="#DAD5C2"/></g>')
 def ceu_fogo(ta): return .7*seg(ta, 39.5, 41.0)*(1 - seg(ta, 46.0, 50.0)) + .5*seg(ta, 19.3, 20.2)*(1 - seg(ta, 22.9, 24.0))
 
 def primeiro_plano(cam, tr, ta):
@@ -1340,7 +1388,7 @@ def plano(tr):
     fx = (fx_golpes(ta, tr) + lajes(ta, tr) + pedra_brasa(ta, tr) + bolas_fogo(ta, tr) + lancas(ta, tr) + investida(ta, tr)
           + pedra_lancada(ta, tr) + pedra_quebra(ta, tr) + choque(ta, tr) + choque_fim(ta, tr) + furia(ta, tr) + vulcao(ta, tr)
           + brasas_ceu(ta, tr) + fim_fogo(ta, tr) + pedaco_capa(ta, tr)
-          + fumaca_luta(ta, tr, True) + respingos(CAM, tr, ta))
+          + fumaca_luta(ta, tr, True) + respingos(CAM, tr, ta) + rastros(ta))
     for t0, kind in ((6.8, "kenzo"), (8.5, "bruno"), (13.45, "bruno"), (14.75, "kenzo"), (17.6, "bruno"), (23.55, "bruno"),
                      (24.65, "bruno"), (30.4, "kenzo"), (37.6, "bruno"), (45.6, "bruno")):
         fx += FX.poeira(hip_w(kind, t0)[0], FLOOR, ta - t0, n=18, s=2.2, dur=1.1)
