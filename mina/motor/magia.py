@@ -246,3 +246,183 @@ def brasas(x, y, t, n=14, seed=5, cores=(CIANO, VIOLETA), k=1.0, raio_=300):
         op = math.sin(u*math.pi)*k*(.5 + .5*math.sin(t*12 + i*3))
         o += f'<circle cx="{px:.0f}" cy="{py:.0f}" r="{R.uniform(3, 7):.1f}" fill="{R.choice(cores)}" opacity="{op:.2f}"/>'
     return o
+
+
+# ================================================================== INVOCAÇÕES (criaturas e cenas próprias)
+def _eletrico(ps, seed, k, larg=1.0, cor=CIANO, fechar=False, jit=4.0):
+    """contorno elétrico: cada aresta treme um pouco (muda a cada 2 quadros) + brilho."""
+    if k <= 0 or len(ps) < 2: return ""
+    R = _r(seed); q = []
+    seq = list(ps) + ([ps[0]] if fechar else [])
+    for (ax, ay), (bx, by) in zip(seq, seq[1:]):
+        q += _zig(ax, ay, bx, by, R, .12, 2)[:-1]
+    q.append(seq[-1]); p = _pts([(x + R.uniform(-jit, jit), y + R.uniform(-jit, jit)) for x, y in q])
+    return (f'<polyline points="{p}" fill="none" stroke="{cor}" stroke-width="{26*larg:.1f}" opacity="{.3*k:.2f}" stroke-linejoin="round" filter="url(#mg_b8)"/>'
+            f'<polyline points="{p}" fill="none" stroke="{cor}" stroke-width="{9*larg:.1f}" opacity="{.85*k:.2f}" stroke-linejoin="round" stroke-linecap="round"/>'
+            f'<polyline points="{p}" fill="none" stroke="{BRANCO}" stroke-width="{3.2*larg:.1f}" opacity="{k:.2f}" stroke-linejoin="round" stroke-linecap="round"/>')
+
+# ---- lobo-trovão (contorno próprio, de perfil olhando para +x; duas poses de galope)
+_LOBO_A = [(150, -40), (122, -62), (100, -76), (92, -118), (74, -82), (40, -62), (-20, -56), (-90, -52), (-112, -46), (-196, -96),
+           (-124, -26), (-112, 0), (-128, 50), (-150, 90), (-124, 92), (-96, 30), (-40, 10), (40, 14), (28, 90), (54, 92),
+           (70, 20), (100, -4), (120, -20), (142, -26)]
+_LOBO_B = [(156, -46), (128, -66), (106, -80), (100, -122), (80, -86), (44, -66), (-20, -62), (-90, -60), (-114, -54), (-206, -70),
+           (-126, -32), (-118, -6), (-170, 36), (-214, 58), (-196, 70), (-104, 22), (-40, 6), (50, 8), (120, 44), (150, 52),
+           (140, 64), (100, 6), (124, -22), (148, -30)]
+def lobo(x, y, s, t, k=1.0, galope=0.0, forma=1.0, rot=0.0, flip=False, seed=0):
+    """lobo de raios. forma 0..1 = quanto do contorno já se formou; galope 0..1 mistura as duas poses."""
+    if k <= 0 or forma <= 0: return ""
+    sx = -1 if flip else 1; a = math.radians(rot)
+    def tr(p): px, py = p[0]*s*sx, p[1]*s; return (x + px*math.cos(a) - py*math.sin(a), y + px*math.sin(a) + py*math.cos(a))
+    ps = [tr(((1-galope)*ax + galope*bx, (1-galope)*ay + galope*by)) for (ax, ay), (bx, by) in zip(_LOBO_A, _LOBO_B)]
+    n = max(2, int(len(ps)*forma))
+    o = ""
+    if forma >= 1:
+        o += f'<polygon points="{_pts(ps)}" fill="{CIANO_E}" opacity="{.22*k:.2f}" filter="url(#mg_b8)"/>'
+    o += _eletrico(ps[:n] + ([ps[0]] if forma >= 1 else []), seed + int(t*15), k, s*1.6)
+    if forma >= 1:   # olho, crina e linhas internas
+        ex, ey = tr((112, -58))
+        o += f'<circle cx="{ex:.0f}" cy="{ey:.0f}" r="{16*s:.0f}" fill="{BRANCO}" opacity="{k:.2f}" filter="url(#mg_b8)"/><circle cx="{ex:.0f}" cy="{ey:.0f}" r="{6*s:.0f}" fill="#FFFFFF" opacity="{k:.2f}"/>'
+        o += _eletrico([tr(p) for p in ((60, -60), (20, -40), (-30, -40), (-70, -30))], seed + 3 + int(t*15), k*.6, s*.9)
+        o += _eletrico([tr(p) for p in ((80, -70), (50, -100), (30, -66), (0, -96), (-20, -60))], seed + 5 + int(t*15), k*.8, s*.9)
+    return o
+
+# ---- serpente de runas (segue a trilha da cabeça)
+def serpente(pts, t, k=1.0, boca=0.0, r0=52, r1=16, quebra=0.0, centro=None):
+    """pts: espinha da cabeça para a cauda. quebra 0..1: os anéis se soltam e voam para fora a partir de 'centro'."""
+    if k <= 0 or len(pts) < 3: return ""
+    n = len(pts); o = ""
+    if quebra <= 0:
+        o += f'<polyline points="{_pts(pts)}" fill="none" stroke="{VIOLETA_E}" stroke-width="{r0*2.6:.0f}" opacity="{.35*k:.2f}" stroke-linecap="round" stroke-linejoin="round" filter="url(#mg_b20)"/>'
+        o += f'<polyline points="{_pts(pts)}" fill="none" stroke="{VIOLETA}" stroke-width="{r0*1.1:.0f}" opacity="{.45*k:.2f}" stroke-linecap="round" stroke-linejoin="round"/>'
+        o += f'<polyline points="{_pts(pts)}" fill="none" stroke="#E9D2FF" stroke-width="{r0*.3:.0f}" opacity="{.5*k:.2f}" stroke-linecap="round" stroke-linejoin="round"/>'
+        o += f'<polyline points="{_pts(pts)}" fill="none" stroke="{OURO}" stroke-width="3" stroke-dasharray="4 14" opacity="{.9*k:.2f}"/>'
+    R = _r(17)
+    for i in range(n - 1, 0, -1):
+        (ax, ay), (bx, by) = pts[i], pts[i - 1]
+        ang = math.degrees(math.atan2(by - ay, bx - ax)); r = r0 + (r1 - r0)*i/(n - 1)
+        x, y, rot, op = ax, ay, ang, k
+        if quebra > 0:
+            cx, cy = centro or pts[0]; d = math.hypot(ax - cx, ay - cy) + 1
+            v = R.uniform(300, 800); x += (ax - cx)/d*v*quebra + R.uniform(-80, 80)*quebra; y += (ay - cy)/d*v*quebra + 500*quebra*quebra
+            rot += R.uniform(-400, 400)*quebra; op = k*(1 - quebra)
+        o += (f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{r*.32:.0f}" ry="{r:.0f}" transform="rotate({rot:.0f} {x:.0f} {y:.0f})" fill="none" '
+              f'stroke="{VIOLETA if i % 3 else OURO}" stroke-width="{5 if i % 3 else 4}" opacity="{.9*op:.2f}"/>')
+        if i % 4 == 0:
+            o += f'<g transform="translate({x:.0f},{y:.0f}) rotate({rot:.0f})"><path d="{_glifo(_r(i), r*.18)}" stroke="{OURO}" stroke-width="3" fill="none" opacity="{op:.2f}"/></g>'
+    if quebra <= 0:   # cabeça
+        (hx, hy), (nx_, ny_) = pts[0], pts[1]; ang = math.degrees(math.atan2(hy - ny_, hx - nx_))
+        b = 22*boca
+        cab = (f'<path d="M-40 0 L-30 -30 L10 -40 L74 {-6 - b:.0f} L30 {-4 - b*.3:.0f} Z" fill="{VIOLETA}" fill-opacity=".45" stroke="#F1E2FF" stroke-width="4" stroke-linejoin="round"/>'
+               f'<path d="M-40 0 L-30 26 L10 32 L66 {8 + b:.0f} L30 {4 + b*.3:.0f} Z" fill="{VIOLETA}" fill-opacity=".45" stroke="#F1E2FF" stroke-width="4" stroke-linejoin="round"/>'
+               f'<path d="M-24 -30 L-70 -62 M-10 -36 L-48 -76" stroke="{OURO}" stroke-width="5" stroke-linecap="round"/>'
+               f'<circle cx="6" cy="-18" r="9" fill="{OURO}"/><circle cx="6" cy="-18" r="18" fill="{OURO}" opacity=".5" filter="url(#mg_b8)"/>')
+        o += f'<ellipse cx="{hx:.0f}" cy="{hy:.0f}" rx="110" ry="80" fill="{VIOLETA_E}" opacity="{.4*k:.2f}" filter="url(#mg_b20)"/>'
+        o += f'<g transform="translate({hx:.1f},{hy:.1f}) rotate({ang:.1f}) scale({r0/52:.2f})" opacity="{k:.2f}">{cab}</g>'
+    return o
+
+# ---- cenário de tempestade (atrás dos personagens)
+def nuvens(x0, x1, y, t, k=1.0, clarao=0.0, seed=21):
+    if k <= 0: return ""
+    R = _r(seed); o = ""
+    for i in range(26):
+        x = x0 + (x1 - x0)*R.random() + math.sin(t*.6 + i)*30; yy = y + R.uniform(-90, 90); r = R.uniform(120, 260)*(.6 + .4*k)
+        o += f'<circle cx="{x:.0f}" cy="{yy:.0f}" r="{r:.0f}" fill="#262B45" opacity="{.85*k:.2f}" filter="url(#mg_b20)"/>'
+    if clarao > 0:
+        Rc = _r(seed + int(t*8))
+        for _ in range(3):
+            x = x0 + (x1 - x0)*Rc.random()
+            o += f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{Rc.uniform(160, 300):.0f}" fill="#BFE9FF" opacity="{.3*clarao*k:.2f}" filter="url(#mg_b40)"/>'
+    return o
+
+def chuva(cx, cy, w, h, t, k=1.0, seed=2):
+    if k <= 0: return ""
+    R = _r(seed); o = ""
+    for i in range(70):
+        x = cx - w/2 + R.random()*w; v = R.uniform(1800, 2600); y0 = R.random()*h
+        y = cy - h/2 + (y0 + t*v) % h; x += -(y - cy)*.18
+        o += f'<line x1="{x:.0f}" y1="{y:.0f}" x2="{x + 10:.0f}" y2="{y - 54:.0f}" stroke="#A9C8F0" stroke-width="2.5" opacity="{.35*k:.2f}"/>'
+    return o
+
+def onda_chao(x, y, age, cor=CIANO, s=1.0, dur=.6):
+    if not 0 <= age < dur: return ""
+    u = age/dur; r = (60 + 700*eo(u))*s
+    return (f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{r:.0f}" ry="{r*.14:.0f}" fill="none" stroke="{cor}" stroke-width="{16*(1-u):.1f}" opacity="{1-u:.2f}"/>'
+            f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{r*.7:.0f}" ry="{r*.1:.0f}" fill="{cor}" opacity="{.25*(1-u):.2f}" filter="url(#mg_b8)"/>')
+def eo(u): return 1 - (1 - u)**3
+
+# ---- portal (deitado no chão ou em pé no ar)
+def portal(x, y, r, t, k=1.0, deitado=True, seed=50):
+    if k <= 0: return ""
+    rr = r*k
+    sw = ""
+    for i in range(5):
+        a0 = t*300 + i*72
+        sw += (f'<path d="M0 0 Q{math.cos(math.radians(a0))*rr*.5:.0f} {math.sin(math.radians(a0))*rr*.5:.0f} {math.cos(math.radians(a0 + 70))*rr*.9:.0f} '
+               f'{math.sin(math.radians(a0 + 70))*rr*.9:.0f}" stroke="{VIOLETA}" stroke-width="6" fill="none" opacity=".7"/>')
+    g = (f'<circle r="{rr*1.05:.0f}" fill="{VIOLETA_E}" opacity=".5" filter="url(#mg_b20)"/>'
+         f'<circle r="{rr*.92:.0f}" fill="#0B0618"/>{sw}')
+    g = f'<g opacity="{k:.2f}">{g}</g>' + circulo_runas(0, 0, r*1.08, t*120, k, 1.0, seed=seed, n=12)
+    sc = "scale(1,.2)" if deitado else "scale(.42,1)"
+    return f'<g transform="translate({x:.1f},{y:.1f}) {sc}">{g}</g>'
+
+# ---- pássaros de runa
+def passaro(x, y, ang, t, k=1.0, rastro=()):
+    if k <= 0: return ""
+    o = ""
+    if len(rastro) > 1:
+        o += f'<polyline points="{_pts(rastro)}" fill="none" stroke="{VIOLETA}" stroke-width="6" opacity="{.35*k:.2f}" stroke-linecap="round"/>'
+    f = math.sin(t*40)*16
+    g = (f'<path d="M26 0 L-6 -8 L-16 0 L-6 8 Z" fill="#F1E2FF"/>'
+         f'<path d="M4 -4 L-14 {-26 - f:.0f} L-22 {-20 - f*.6:.0f} L-8 -2 Z M4 4 L-14 {26 + f:.0f} L-22 {20 + f*.6:.0f} L-8 2 Z" fill="{VIOLETA}" stroke="{OURO}" stroke-width="2"/>')
+    o += f'<circle cx="{x:.0f}" cy="{y:.0f}" r="34" fill="{VIOLETA_E}" opacity="{.45*k:.2f}" filter="url(#mg_b8)"/>'
+    o += f'<g transform="translate({x:.1f},{y:.1f}) rotate({ang:.1f}) scale(1.3)" opacity="{k:.2f}">{g}</g>'
+    return o
+
+# ---- tornado elétrico
+def tornado(x, y, h, t, k=1.0, seed=60):
+    if k <= 0: return ""
+    o = f'<ellipse cx="{x:.0f}" cy="{y - h/2:.0f}" rx="{220*k:.0f}" ry="{h/2:.0f}" fill="{CIANO_E}" opacity="{.16*k:.2f}" filter="url(#mg_b40)"/>'
+    n = 16
+    for i in range(n):
+        u = i/(n - 1); yy = y - u*h*k; r = (90 + 230*u**1.3)*(.6 + .4*k); ph = t*14 + i*.7
+        dx = math.sin(ph*.5 + i)*20
+        o += (f'<ellipse cx="{x + dx:.0f}" cy="{yy:.0f}" rx="{r:.0f}" ry="{r*.16:.0f}" fill="none" stroke="{CIANO}" stroke-width="{4 + 4*u:.1f}" '
+              f'stroke-dasharray="{r*1.2:.0f} {r*.8:.0f}" stroke-dashoffset="{-ph*80:.0f}" opacity="{(.35 + .5*u)*k:.2f}"/>')
+    R = _r(seed + int(t*15))
+    for _ in range(3):
+        u0 = R.uniform(0, .6); u1 = u0 + R.uniform(.2, .4)
+        a0, a1 = R.uniform(0, 6.3), R.uniform(0, 6.3)
+        r0, r1 = 90 + 230*u0**1.3, 90 + 230*u1**1.3
+        o += raio(x + math.cos(a0)*r0, y - u0*h*k, x + math.cos(a1)*r1, y - u1*h*k, R.randrange(1 << 30), k, .7, ramos=1, prof=5)
+    Rd = _r(seed)
+    for i in range(18):   # detritos girando
+        u = Rd.random(); a = t*(6 + Rd.random()*4) + i; r = 90 + 230*u**1.3
+        px, py = x + math.cos(a)*r, y - u*h*k + math.sin(a)*r*.16
+        o += f'<rect x="{px:.0f}" y="{py:.0f}" width="9" height="9" fill="#9BA3C8" opacity="{.7*k:.2f}" transform="rotate({a*60:.0f} {px:.0f} {py:.0f})"/>'
+    return o
+
+# ---- lança de raio
+def lanca(x0, y0, x1, y1, t, k=1.0, seed=70):
+    """lança do cabo (x0,y0) à ponta (x1,y1)."""
+    if k <= 0: return ""
+    L = math.hypot(x1 - x0, y1 - y0); ang = math.degrees(math.atan2(y1 - y0, x1 - x0))
+    g = (f'<rect x="0" y="-26" width="{L:.0f}" height="52" rx="26" fill="{CIANO_E}" opacity=".45" filter="url(#mg_b8)"/>'
+         f'<rect x="0" y="-7" width="{L - 40:.0f}" height="14" rx="7" fill="{CIANO}"/><rect x="0" y="-3" width="{L - 40:.0f}" height="6" rx="3" fill="#FFFFFF"/>'
+         f'<path d="M{L - 60:.0f} 0 L{L - 80:.0f} -26 L{L + 20:.0f} 0 L{L - 80:.0f} 26 Z" fill="{BRANCO}" stroke="{CIANO}" stroke-width="5"/>'
+         f'<path d="M30 -24 L10 0 L30 24" fill="none" stroke="{CIANO}" stroke-width="6"/>')
+    o = f'<g transform="translate({x0:.1f},{y0:.1f}) rotate({ang:.1f})" opacity="{k:.2f}">{g}</g>'
+    R = _r(seed + int(t*20))
+    for _ in range(3):
+        u = R.uniform(.1, .9); px, py = x0 + (x1 - x0)*u, y0 + (y1 - y0)*u; a = R.uniform(0, 6.3)
+        o += raio(px, py, px + math.cos(a)*70, py + math.sin(a)*70, R.randrange(1 << 30), k*.8, .45, ramos=0, prof=3)
+    return o
+
+def neve_glifos(cx, cy, w, h, t, k=1.0, seed=80, n=26):
+    """fragmentos de runa caindo devagar (depois da magia)."""
+    if k <= 0: return ""
+    R = _r(seed); o = ""
+    for i in range(n):
+        x = cx - w/2 + R.random()*w + math.sin(t*1.5 + i)*25; y = cy - h/2 + (R.random()*h + t*R.uniform(60, 130)) % h
+        op = k*(.5 + .5*math.sin(t*5 + i*2))
+        o += f'<g transform="translate({x:.0f},{y:.0f}) rotate({t*60 + i*30:.0f})" opacity="{op:.2f}"><path d="{_glifo(_r(i + seed), 7)}" stroke="{OURO if i % 2 else VIOLETA}" stroke-width="3" fill="none"/></g>'
+    return o

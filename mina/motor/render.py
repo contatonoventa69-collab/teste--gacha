@@ -18,7 +18,8 @@ def _fundo(p, t):
     y = ch["y"]; cr, cg, cb = ch["cor"]
     mundo = (f'<rect x="-3000" y="-3000" width="8000" height="{3000 + y}" fill="rgb({r},{g},{b})"/>'
              f'<rect x="-3000" y="{y}" width="8000" height="4000" fill="rgb({cr},{cg},{cb})"/>'
-             f'<rect x="-3000" y="{y}" width="8000" height="5" fill="rgb({int(cr*.85)},{int(cg*.85)},{int(cb*.85)})"/>')
+             f'<rect x="-3000" y="{y}" width="8000" height="5" fill="rgb({int(cr*.85)},{int(cg*.85)},{int(cb*.85)})"/>'
+             + p.get("fundo_svg", ""))                     # elementos de fundo sem luz de personagem (céu, brilho no chão)
     return N.raster(N.doc(cam.g(t, mundo)))[..., :3]
 
 def _corpos(p, t):

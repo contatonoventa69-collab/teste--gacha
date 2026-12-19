@@ -37,3 +37,26 @@ CAI = P(BASE, giro=-10, inc=34, cab_inc=14, d=dict(lev=10, fle=20, dobra=30, mao
 ALIVIO = P(BASE, giro=-6, inc=2, cab_inc=-4, d=dict(lev=10, fle=10, dobra=40, mao=AB), e=dict(lev=10, fle=6, dobra=30, mao=AB),
            pd=dict(fle=-18, dobra=20, pe=10), pe=dict(fle=16, dobra=18))
 for _p in (PULO, PULO_LANCA, ATERRA): _p.pop("arma", None)
+
+# ---------- invocação
+INVOCA_ANT = P(BASE, giro=-10, inc=12, cab_inc=10, d=dict(lev=10, fle=60, dobra=124, tor=40, mao=AB), e=dict(lev=10, fle=56, dobra=120, tor=40, mao=AB),
+               pd=dict(fle=-26, dobra=60, pe=20), pe=dict(fle=24, dobra=62))
+INVOCA = P(BASE, giro=0, inc=-10, cab_inc=-14, d=dict(lev=34, fle=150, dobra=10, tor=0, mao=AB), e=dict(lev=44, fle=138, dobra=14, tor=0, mao=AB),
+           pd=dict(fle=-24, dobra=24, pe=16), pe=dict(fle=24, dobra=26))
+REGE = P(BASE, giro=10, inc=0, cab_inc=-4, d=dict(lev=14, fle=112, dobra=24, tor=10, mao=AB), e=dict(lev=40, fle=120, dobra=20, mao=AB))
+SOCO_CHAO_ANT = P(BASE, giro=-24, inc=-6, cab_inc=-8, avanco=-10, d=dict(lev=14, fle=160, dobra=70, tor=0, mao="punho"),
+                  e=dict(lev=30, fle=40, dobra=60, mao=AB), pd=dict(fle=-24, dobra=30, pe=16), pe=dict(fle=30, dobra=34))
+SOCO_CHAO = P(BASE, giro=10, inc=42, cab_inc=10, avanco=24, d=dict(lev=4, fle=42, dobra=0, tor=0, mao="punho"),
+              e=dict(lev=40, fle=-30, dobra=30, mao=AB), pd=dict(fle=-30, dobra=104, pe=34), pe=dict(fle=62, dobra=104))
+COMANDA = P(BASE, giro=26, inc=10, avanco=20, d=dict(lev=6, fle=96, dobra=0, tor=0, mao=AB), e=dict(lev=34, fle=-30, dobra=30, mao="punho"),
+            pe=dict(fle=40, dobra=50), pd=dict(fle=-34, dobra=12, pe=30))
+GIRA = P(BASE, inc=-4, cab_inc=-8, d=dict(lev=82, fle=10, dobra=10, tor=0, mao=AB), e=dict(lev=82, fle=-10, dobra=10, tor=0, mao=AB),
+         pd=dict(fle=-22, dobra=36, pe=10), pe=dict(fle=22, dobra=36))
+LANCA_ANT = P(BASE, giro=-40, inc=-10, cab_inc=-6, avanco=-18, d=dict(lev=24, fle=176, dobra=56, tor=0, mao="punho"),
+              e=dict(lev=10, fle=76, dobra=10, tor=0, mao=AB), pd=dict(fle=-30, dobra=60, pe=14), pe=dict(fle=30, dobra=22))
+LANCA = P(BASE, giro=44, inc=12, cab_inc=4, avanco=20, d=dict(lev=6, fle=70, dobra=0, tor=0, mao=AB), e=dict(lev=40, fle=-40, dobra=30, mao="punho"),
+          pe=dict(fle=36, dobra=46, pe=-6), pd=dict(fle=-36, dobra=8, pe=36))
+VOANDO = P(BASE, inc=-30, cab_inc=-16, d=dict(lev=70, fle=40, dobra=40, mao=AB), e=dict(lev=76, fle=-20, dobra=40, mao=AB),
+           pd=dict(fle=-30, dobra=70), pe=dict(fle=40, dobra=90), pulo=60)
+SENTADO = P(BASE, giro=-6, inc=10, cab_inc=4, d=dict(lev=20, fle=-40, dobra=20, mao=AB), e=dict(lev=20, fle=-30, dobra=20, mao=AB),
+            pd=dict(fle=70, dobra=80, pe=0), pe=dict(fle=60, dobra=70), pulo=0)

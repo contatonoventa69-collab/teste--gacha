@@ -43,14 +43,15 @@ def assentar(pose):
     no_ar = pose.get("pulo", 0) > 0
     alt = {k: _tornozelo(v)[1] + _ext(v.get("pe", 0)) for k, v in pernas.items()}
     H = max(alt.values())                                        # altura do quadril pelo pé de apoio
+    av = pose.get("avanco", 0.0)                                 # quadril avança/recua sobre os pés plantados (peso)
     if not no_ar:
         for k, v in pernas.items():                              # alcance dos pés plantados limita a altura
             if v.get("solta", 0) > .05: continue
-            z = _tornozelo(v)[0]
+            z = _tornozelo(v)[0] - av
             H = min(H, math.sqrt(max(1.0, (L*.995)**2 - z*z)) + _ext(v.get("pe", 0)))
         for k, v in pernas.items():
             if v.get("solta", 0) > .05: continue
-            z = _tornozelo(v)[0]
+            z = _tornozelo(v)[0] - av
             fle, dobra = _ik_perna(z, H - _ext(v.get("pe", 0)))
             v["fle"], v["dobra"], v["lev"] = fle, dobra, 0
             pose[k] = v

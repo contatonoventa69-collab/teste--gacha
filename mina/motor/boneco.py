@@ -269,6 +269,7 @@ def pontos(kind, vista, pose, x, y, s, flip=False, rot=0.0):
             P3 = _espada3d(ch, arma)
             out[chave + "_ponta"] = E.proj(P3["ponta"], vista)[:2]; out[chave + "_guarda"] = E.proj(P3["guarda"], vista)[:2]
     sq = pose.get("sq", 1.0); sx = 1/math.sqrt(sq) if sq != 1 else 1.0
+    if vista == "lado": x += pose.get("avanco", 0.0)*s*(-1 if flip else 1)
     def tela(p):
         px, py = p
         if flip: px = 400 - px
@@ -281,6 +282,7 @@ def boneco(kind, vista, pose, expr, x, y, s, flip=False, rot=0.0, T=0.0, piscar=
     """posiciona o corpo (pés em x,y). Devolve (defs, svg, maos_tela)."""
     if piscar is None: piscar = any(a <= T % 4.2 < a + .1 for a in (1.3, 3.6))
     defs, b, maos = corpo(kind, vista, pose, expr, T, piscar, **kw)
+    if vista == "lado": x += pose.get("avanco", 0.0)*s*(-1 if flip else 1)   # peso: o quadril vai junto, os pés ficam
     sq = pose.get("sq", 1.0)
     sy = sq*(1 + .012*math.sin(T*3.2 + x*.01)) if respira else sq
     sx = 1/math.sqrt(sq) if sq != 1 else 1.0
@@ -304,5 +306,6 @@ def cabeca_tela(pose, x, y, s, flip=False, vista="lado"):
     c = _pt_rot(c, (200, QUADRIL[1] + dy), inc)
     sq = pose.get("sq", 1.0); sx = 1/math.sqrt(sq) if sq != 1 else 1.0
     px = c[0] if not flip else 400 - c[0]
+    if vista == "lado": x += pose.get("avanco", 0.0)*s*(-1 if flip else 1)
     return x + (px - 200)*s*sx, y + (c[1] - 806)*s*sq
 RAIO_CABECA = 122

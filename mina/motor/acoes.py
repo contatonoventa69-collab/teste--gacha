@@ -64,8 +64,14 @@ class Linha:
                 u = (t - t0)/max(1e-6, t1 - t0)
                 return mistura(p0, p1, EASE[e](u))
         return k[-1][1]
+    LIDERA = ("pd", "pe", "giro", "avanco", "dy")          # cadeia cinética: pernas e quadril saem antes dos braços
+    lidera = .035
     def __call__(self, t):
         base = self._em(t)
+        if self.lidera:
+            ant = self._em(t + self.lidera)
+            for c in self.LIDERA:
+                if c in ant: base[c] = ant[c]
         # overlap: o cotovelo chega um pouco depois do ombro
         for lado in ("d", "e"):
             if lado in base:
