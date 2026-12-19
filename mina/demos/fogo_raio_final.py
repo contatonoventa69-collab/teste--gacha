@@ -23,6 +23,25 @@ TINTA, FLOOR, K, mix, ein, eo4 = FR.TINTA, FR.FLOOR, FR.K, FR.mix, FR.ein, FR.eo
 chama, halo, raio, arcos, fumaca, explosao, estrela = FR.chama, FR.halo, FR.raio, FR.arcos, FR.fumaca, FR.explosao, FR.estrela
 brasas_em, linhas_foco, linhas_horiz, chuva, PAL, DEFS, _bloco = FR.brasas_em, FR.linhas_foco, FR.linhas_horiz, FR.chuva, FR.PAL, FR.DEFS, FR._bloco
 GK, GB = FR.GK, FR.GB
+DEFS = DEFS.replace("</defs>",
+    '<radialGradient id="esf3" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#B4BECF"/><stop offset=".45" stop-color="#4A5262"/><stop offset="1" stop-color="#12161C"/></radialGradient>'
+    '<radialGradient id="cab3" cx=".66" cy=".28" r=".9"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".6"/><stop offset=".3" stop-color="#FFFFFF" stop-opacity="0"/>'
+    '<stop offset=".72" stop-color="#1A2030" stop-opacity=".1"/><stop offset="1" stop-color="#1A2030" stop-opacity=".45"/></radialGradient>'
+    '<linearGradient id="pena" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#C9CFD8"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient></defs>')
+def tubo(pts, w=None):
+    """membro de stickman 3D: contorno, corpo cilíndrico e brilho especular do lado da luz."""
+    w = w or RG.LW
+    if len(pts) == 3:   # curva lisa que passa pela junta (sem quina, sem bolinha): membro contínuo e fluido
+        (ax, ay), (bx, by), (cx, cy) = pts; qx, qy = 2*bx - (ax + cx)/2, 2*by - (ay + cy)/2
+        d = f"M{ax:.1f} {ay:.1f} Q{qx:.1f} {qy:.1f} {cx:.1f} {cy:.1f}"
+    else: d = "M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in pts)
+    return (f'<path d="{d}" fill="none" stroke="{TINTA}" stroke-width="{w + 3:.1f}" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path d="{d}" fill="none" stroke="#3B4250" stroke-width="{w*.7:.1f}" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path d="{d}" fill="none" stroke="#9AA6BA" stroke-width="{w*.22:.1f}" stroke-linecap="round" stroke-linejoin="round" transform="translate({w*.12:.1f},{-w*.16:.1f})" opacity=".9"/>')
+def junta(q, r=None):
+    return ""   # corpo liso: juntas escondidas dentro do tubo contínuo
+    r = r or RG.LW*.62; return f'<circle cx="{q[0]:.1f}" cy="{q[1]:.1f}" r="{r:.1f}" fill="url(#esf3)" stroke="{TINTA}" stroke-width="2.5"/>'
+def mao3(q): return f'<circle cx="{q[0]:.1f}" cy="{q[1]:.1f}" r="12" fill="url(#esf3)" stroke="{TINTA}" stroke-width="3.5"/>'
 
 # ================================================================== tempo
 GOLPES = [  # (tempo anim, quem apanha, força, congela quadros)
@@ -30,24 +49,28 @@ GOLPES = [  # (tempo anim, quem apanha, força, congela quadros)
     (8.7, "", .6, 1), (9.2, "", .6, 2), (9.75, "", .7, 2), (10.15, "bruno", .6, 2), (10.55, "", .4, 1), (10.7, "", .5, 1), (10.85, "", .6, 1),
     (11.4, "", .5, 1), (11.95, "bruno", .5, 2), (12.2, "kenzo", .5, 2), (12.45, "bruno", .5, 1), (12.6, "bruno", .5, 2), (12.85, "kenzo", .6, 2),
     (13.15, "bruno", .7, 3), (13.8, "kenzo", .6, 2), (14.1, "kenzo", .9, 4), (14.45, "kenzo", .6, 2),
-    (15.6, "", .5, 1), (15.95, "", .5, 1), (16.35, "kenzo", .7, 2), (17.2, "bruno", .9, 4), (17.45, "bruno", .6, 2), (18.8, "", .6, 2),
+    (15.6, "", .5, 1), (15.95, "", .5, 1), (16.35, "kenzo", .7, 2), (17.05, "bruno", .3, 0), (17.12, "bruno", .3, 0), (17.19, "bruno", .3, 0), (17.26, "bruno", .3, 0),
+    (17.33, "bruno", .35, 0), (17.45, "bruno", .9, 4), (17.7, "bruno", .6, 2), (18.9, "", .6, 2),
     (23.25, "bruno", .7, 3), (27.6, "", 1.0, 3),
     (28.45, "bruno", .5, 2), (28.8, "kenzo", .5, 2), (29.1, "bruno", .6, 2), (29.4, "", .6, 2), (29.7, "kenzo", .8, 3), (30.0, "kenzo", .9, 3),
     (36.2, "kenzo", 1.0, 5), (41.05, "", .8, 3), (44.5, "bruno", 1.0, 7), (45.23, "bruno", .6, 2), (45.38, "bruno", .5, 1)]
 NEGATIVO = (36.2, 44.5)
-TEMPO = CO.Tempo(congelas=[(t, n) for t, _, _, n in GOLPES],
-                 lentos=[(6.4, 6.55, .4), (16.25, 16.35, .4), (21.6, 22.4, .5), (35.9, 36.2, .4), (44.3, 44.5, .3)], fim=70)
+def esc(ta):
+    """escalada: a luta começa leve (empurrões, socos de teste) e vai pesando até as supremas."""
+    return .3 + .7*seg(ta, 5.0, 30.0) + .15*(ta > 31.0)
+TEMPO = CO.Tempo(congelas=[(t, int(round(n*min(1, esc(t) + .2)))) for t, _, _, n in GOLPES],
+                 lentos=[(43.9, 44.5, .3)], fim=70)                     # uma única câmera lenta: o Punho do Vulcão chegando
 @functools.lru_cache(maxsize=None)
 def rt(ta): return TEMPO.real(ta)
 FR.TEMPO, FR.rt = TEMPO, rt
 OFF = 1.1                                # gancho de trailer antes da história
-END_A = 54.2
+END_A = 56.4
 DUR = round(rt(END_A), 3)
 
 # ================================================================== pose 360°: giro, profundidade, levitação
-CAMPOS = ("x", "sink", "bend", "nod", "ga", "gr", "sa", "fa", "fr", "jy", "f0", "f1", "f0y", "f1y", "face", "dz", "spin", "lev")
+CAMPOS = ("x", "sink", "bend", "nod", "ga", "gr", "sa", "fa", "fr", "jy", "f0", "f1", "f0y", "f1y", "face", "dz", "spin", "lev", "rot")
 BASE = dict(x=0, sink=8, bend=6, nod=0, ga=60, gr=45, sa=150, fa=None, fr=None, jy=0, f0=None, f1=None, f0y=0, f1y=0,
-            face=1, dz=0, spin=0, lev=0)
+            face=1, dz=0, spin=0, lev=0, rot=0)
 def chaves(lista, base):
     out, cur = [], dict(base)
     for t, e, kw in lista:
@@ -105,6 +128,13 @@ def pose(kind, ta):
         def up(q): return (q[0], q[1] - jy)
         p = dict(p, hip=up(p["hip"]), neck=up(p["neck"]), head=up(p["head"]), feet=[(x, y - jy, a) for x, y, a in p["feet"]],
                  knees=[up(q) for q in p["knees"]], near=[up(q) for q in p["near"]], far=[up(q) for q in p["far"]])
+    rot = v["rot"]
+    if abs(rot) > .5:   # deitado no chão: gira o corpo todo em torno do chão sob os pés
+        c, s_ = math.cos(math.radians(rot)), math.sin(math.radians(rot)); lift = 14*abs(s_)
+        def rt_(q): return (q[0]*c - q[1]*s_, q[0]*s_ + q[1]*c - lift)
+        p = dict(p, hip=rt_(p["hip"]), neck=rt_(p["neck"]), head=rt_(p["head"]), knees=[rt_(q) for q in p["knees"]],
+                 feet=[(*rt_((x, y)), a + rot) for x, y, a in p["feet"]], near=[rt_(q) for q in p["near"]], far=[rt_(q) for q in p["far"]],
+                 head_rot=p["head_rot"] + rot)
     dz = v["dz"]
     p.update(sa=v["sa"], grip=p["near"][2], fist2=p["far"][2], mola=clamp(vel/40, -20, 20), jy=jy, lev=lev,
              X=v["x"], xs=xs, sc=1 + .32*dz, dy=210*dz, dz=dz)
@@ -160,21 +190,27 @@ KZ = chaves([
     (13.95, "s", dict(x=-60, bend=10, nod=0)),
     (14.1, "o", dict(x=-80, jy=60, bend=-30, nod=-20, ga=150, gr=50, fa=160, fr=50)),
     (14.45, "l", dict(x=640, jy=120, bend=-40, spin=2.0)),
-    (14.75, "o", dict(x=700, jy=0, sink=50, bend=30, nod=12, spin=3.0, ga=60, gr=40, fa=50, fr=40)),
-    (15.2, "s", dict(sink=16, bend=6, nod=0, **GK)),
+    (14.75, "i", dict(x=760, jy=0, rot=-86, sink=10, bend=0, nod=10, spin=3.0, ga=170, gr=50, fa=160, fr=50)),   # deitado
+    (15.0, "s", dict(nod=0)),
+    (15.15, "o", dict(rot=-30, sink=55, bend=40, ga=40, gr=40, fa=30, fr=40)),
+    (15.3, "o", dict(rot=0, sink=16, bend=6, nod=0, **GK)),
     (15.5, "o", dict(x=900, dz=.7, sink=30, bend=14)),
     (15.85, "o", dict(x=1150, dz=-.5, jy=60, sink=10)),
     (16.2, "o", dict(x=1050, dz=.35, jy=0, sink=26)),
     (16.35, "o", dict(x=1080, dz=0, bend=-20, nod=-18)),
-    (16.6, "s", dict(x=1120, bend=6, nod=0)),
-    (16.85, "s", dict(x=1100, sink=28, bend=24, ga=330, gr=45)),
-    (17.15, "i", dict(x=-80, sink=20, bend=30, f0=-80, f0y=-30, f1=-20, f1y=-20, ga=93, gr=72, fa=40, fr=30)),     # investida
-    (17.2, "o", dict(x=-110, sink=24, bend=14, f0=None, f1=None, f0y=0, f1y=0)),
-    (17.5, "s", dict(x=-140, sink=14, bend=6, **GK)),
-    (17.75, "o", dict(x=-300, sink=26, bend=10, ga=92, gr=70, fa=92, fr=66, f0=-90, f1=40)),                     # sopro de fogo
-    (18.3, "s", dict(x=-330, sink=28, bend=14)),
-    (18.45, "s", dict(sink=14, bend=6, f0=None, f1=None, **GK)),
-    (18.75, "o", dict(ga=100, gr=72, bend=16)), (18.95, "s", dict(bend=6, **GK)),
+    (16.5, "s", dict(x=1100, bend=-16, nod=-22, sink=20, ga=25, gr=85, fa=15, fr=85)),                           # FÚRIA: grita
+    (16.75, "s", dict(sink=30, bend=24, nod=0, ga=330, gr=45, fa=55, fr=38)),
+    (16.98, "i", dict(x=-90, sink=20, bend=30, f0=-80, f0y=-30, f1=-20, f1y=-20, ga=93, gr=72, fa=40, fr=30)),     # investida
+    (17.05, "o", dict(sink=22, bend=16, f0=-90, f1=40, f0y=0, f1y=0, ga=50, gr=40, fa=94, fr=72)),                 # rajada de socos
+    (17.12, "o", dict(ga=93, gr=72, fa=50, fr=40)), (17.19, "o", dict(ga=50, gr=40, fa=94, fr=72)),
+    (17.26, "o", dict(ga=93, gr=72, fa=50, fr=40)), (17.33, "o", dict(ga=50, gr=40, fa=94, fr=72)),
+    (17.38, "s", dict(ga=330, gr=45, fa=55, fr=38, bend=20, sink=26)),
+    (17.45, "o", dict(x=-130, ga=93, gr=72, fa=40, fr=30, bend=14, f0=None, f1=None)),                            # soco final
+    (17.75, "s", dict(x=-160, sink=14, bend=6, **GK)),
+    (18.05, "o", dict(x=-300, sink=26, bend=10, ga=92, gr=70, fa=92, fr=66, f0=-90, f1=40)),                     # sopro de fogo
+    (18.55, "s", dict(x=-330, sink=28, bend=14)),
+    (18.65, "s", dict(sink=14, bend=6, f0=None, f1=None, **GK)),
+    (18.85, "o", dict(ga=100, gr=72, bend=16)), (18.97, "s", dict(bend=6, **GK)),
     (19.0, "s", dict(sink=20, bend=4)),
     (20.2, "s", dict(spin=9.0, ga=95, gr=72, fa=95, fr=70, sink=24, bend=-4, nod=-6)),                           # gira: Furacão
     (21.4, "s", dict(ga=110, gr=70, fa=100, fr=66, bend=10, sink=28, nod=0)),
@@ -196,11 +232,14 @@ KZ = chaves([
     (29.7, "o", dict(x=-600, nod=25, bend=-20, ga=60, gr=40, fa=50, fr=40)),
     (29.85, "s", dict(x=-620, nod=0, bend=10, sink=20)),
     (30.0, "o", dict(x=-560, jy=80, bend=-30, nod=-20, ga=150, gr=50, fa=160, fr=50)),
-    (30.4, "i", dict(x=250, jy=0, sink=52, bend=30, nod=12, ga=60, gr=40, fa=50, fr=40)),
-    (30.7, "s", dict(x=300, sink=55, bend=34, nod=14)),
+    (30.4, "i", dict(x=280, jy=0, rot=-86, sink=10, bend=0, nod=10, ga=170, gr=50, fa=160, fr=50)),
+    (30.65, "s", dict(nod=0)),
+    (30.95, "o", dict(x=300, rot=0, sink=55, bend=34, nod=14, ga=60, gr=40, fa=50, fr=40)),
     (35.8, "s", dict(nod=-10, bend=14)),
-    (36.2, "h", {}), (36.3, "o", dict(sink=60, bend=40, nod=20, ga=170, gr=40, fa=175, fr=40)),
-    (38.0, "s", dict(sink=58, bend=34, nod=16, ga=60, gr=40, fa=50, fr=40)),
+    (36.2, "h", {}), (36.4, "i", dict(rot=-88, sink=10, bend=0, nod=20, ga=170, gr=50, fa=175, fr=50)),
+    (37.6, "s", dict(nod=0)),
+    (38.0, "o", dict(rot=-30, sink=58, bend=40, ga=40, gr=40, fa=30, fr=40)),
+    (38.4, "o", dict(rot=0, sink=58, bend=34, nod=16, ga=60, gr=40, fa=50, fr=40)),
     (38.6, "s", dict(nod=-6)),
     (39.6, "s", dict(sink=28, bend=8, nod=-4, ga=70, gr=48, fa=55, fr=38, f0=-90, f1=40)),
     (40.3, "o", dict(ga=170, gr=72, fa=170, fr=70, nod=-15, bend=-8)),
@@ -214,7 +253,7 @@ KZ = chaves([
     (45.3, "s", dict(sink=20, bend=8)),
     (46.2, "s", dict(sink=16, bend=4, ga=80, gr=60, fa=30, fr=45, f0=None, f1=None)),
     (46.8, "s", dict(sink=12, bend=6, ga=30, gr=55, fa=20, fr=50)),
-    (50.0, "r", dict(x=-3050, bend=8)),
+    (50.0, "r", dict(x=-2820, bend=8)),
     (50.3, "o", dict(sink=18, bend=10, ga=150, gr=60)),
     (51.5, "s", dict(sink=10, bend=0, nod=8, ga=25, gr=55, fa=20, fr=50)),
     (52.6, "o", dict(nod=-12, bend=-6, ga=178, gr=72)),
@@ -268,23 +307,27 @@ BR = chaves([
     (15.32, "o", dict(ga=300, gr=50, sa=262, fa=None)), (15.4, "o", dict(ga=110, gr=72, sa=100, bend=14)),
     (15.62, "o", dict(ga=300, gr=50, sa=262, bend=-4)), (15.75, "o", dict(ga=110, gr=72, sa=100, bend=14)),
     (15.97, "o", dict(ga=300, gr=50, sa=262, bend=-4)), (16.1, "o", dict(ga=110, gr=72, sa=100, bend=16)),
-    (16.5, "s", dict(bend=4, nod=0, **GB)), (17.1, "s", dict(sink=20, nod=-6)),
-    (17.2, "o", dict(x=-330, jy=60, bend=-30, nod=-20)),
-    (17.45, "l", dict(x=-1200, jy=30, bend=-36)),
-    (17.6, "o", dict(x=-1180, jy=0, sink=40, bend=10, nod=10)),
-    (17.75, "s", dict(sink=16, bend=4, nod=0, **GB)),
-    (17.85, "o", dict(ga=92, gr=60, sa=95, sink=22, bend=10)),
-    (18.3, "s", dict(sa=95 + 360*3)),                                                                           # martelo girando: escudo
-    (18.38, "o", dict(ga=60, gr=45, sa=150 + 360*3)), (18.42, "h", dict(sa=150, fa=150, fr=60)),
-    (18.5, "o", dict(fa=100, fr=72, bend=16)),                                                                   # arremessa a pedra
-    (18.7, "s", dict(fa=None, bend=4)),
+    (16.5, "s", dict(bend=4, nod=0, **GB)), (16.95, "s", dict(sink=20, nod=-6)),
+    (17.05, "o", dict(nod=18, bend=-10)), (17.12, "o", dict(nod=-12, bend=-16)), (17.19, "o", dict(nod=20, bend=-12)),
+    (17.26, "o", dict(nod=-14, bend=-18)), (17.33, "o", dict(nod=22, bend=-14, x=-270)),
+    (17.45, "o", dict(x=-330, jy=60, bend=-30, nod=-20)),
+    (17.7, "l", dict(x=-1300, jy=30, bend=-36)),                                                                # atravessa a casa
+    (17.82, "i", dict(x=-1340, jy=0, rot=-86, sink=10, bend=0, nod=10, ga=170, gr=50)),                          # deitado
+    (17.95, "o", dict(rot=-30, sink=50, bend=40, nod=0, ga=60, gr=45)),
+    (18.1, "o", dict(rot=0, sink=22, bend=10, ga=92, gr=60, sa=95)),
+    (18.5, "s", dict(sa=95 + 360*3)),                                                                           # martelo girando: escudo
+    (18.56, "o", dict(ga=60, gr=45, sa=150 + 360*3)), (18.6, "h", dict(sa=150, fa=150, fr=60)),
+    (18.65, "o", dict(fa=100, fr=72, bend=16)),                                                                  # arremessa a pedra
+    (18.85, "s", dict(fa=None, bend=4)),
     (20.6, "s", dict(sink=24, bend=14, nod=-10)),
     (21.4, "s", dict(x=-1220)),
     (22.4, "s", dict(jy=420, spin=6.0, ga=170, gr=50, fa=10, fr=60, bend=-20, f0=-20, f0y=-40, f1=30, f1y=-10)),  # preso no furacão
     (22.85, "s", dict(jy=460, spin=7.0, x=-1250)),
     (23.25, "l", dict(x=-2350, jy=200, bend=-40, nod=-20)),
-    (23.55, "i", dict(x=-2250, jy=0, sink=50, bend=30, nod=15, f0=None, f1=None, f0y=0, f1y=0, ga=60, gr=45, fa=None)),
-    (24.0, "s", dict(sink=20, bend=6, nod=0, **GB)),
+    (23.55, "i", dict(x=-2250, jy=0, rot=-86, sink=10, bend=0, nod=15, f0=None, f1=None, f0y=0, f1y=0, ga=170, gr=50, fa=None, spin=7.0)),
+    (23.75, "s", dict(nod=0)),
+    (23.9, "o", dict(rot=-30, sink=50, bend=40, ga=60, gr=45)),
+    (24.05, "o", dict(rot=0, sink=20, bend=6, nod=0, **GB)),
     (24.2, "o", dict(sink=34, bend=20)),
     (24.4, "o", dict(x=-1700, jy=220, sink=0, bend=-6, f0y=-30, f1y=-30)),
     (24.65, "i", dict(x=-1150, jy=0, sink=30, bend=14, f0y=0, f1y=0)),
@@ -320,9 +363,10 @@ BR = chaves([
     (44.5, "h", {}),
     (44.6, "o", dict(x=-1250, jy=120, bend=-35, nod=-25, fa=None, ga=200, gr=60)),
     (45.4, "l", dict(x=-3350, jy=80, bend=-40, spin=3.0)),
-    (45.6, "o", dict(x=-3420, jy=0, sink=60, bend=32, nod=22, ga=40, gr=40)),
-    (47.0, "s", {}),
-    (48.5, "s", dict(sink=50, bend=22, nod=8, ga=100, gr=62)),
+    (45.6, "i", dict(x=-3420, jy=0, rot=-87, sink=10, bend=0, nod=22, ga=170, gr=50)),                          # nocauteado no chão
+    (47.6, "s", dict(nod=10)),
+    (48.3, "o", dict(rot=-30, sink=55, bend=40, ga=60, gr=45)),
+    (48.7, "s", dict(rot=0, sink=50, bend=22, nod=8, ga=100, gr=62)),
     (49.8, "s", dict(sink=46, bend=14, nod=-6, ga=80, gr=55)),
     (50.6, "o", dict(sink=52, bend=14, nod=16, ga=160, gr=62, fa=150, fr=55)),                                   # rende-se
     (60.0, "h", {}),
@@ -331,14 +375,14 @@ BR = chaves([
 EXPR = {"kenzo": [(0, "determinado"), (4.2, "grito"), (5.4, "furioso"), (6.2, "grito"), (7.4, "choque"), (7.9, "furioso"),
                   (8.9, "determinado"), (9.1, "grito"), (10.3, "furioso"), (11.0, "choque"), (11.4, "furioso"), (12.2, "dor"),
                   (12.4, "grito"), (12.85, "dor"), (13.1, "grito"), (13.8, "dor"), (14.8, "irritado"), (15.4, "choque"),
-                  (16.35, "dor"), (16.6, "furioso"), (16.9, "grito"), (17.6, "furioso"), (19.0, "grito"), (23.4, "sorrindo"),
+                  (16.35, "dor"), (16.45, "grito"), (17.0, "furioso"), (17.4, "grito"), (17.8, "furioso"), (19.0, "grito"), (23.4, "sorrindo"),
                   (24.8, "grito"), (27.6, "choque"), (28.0, "furioso"), (28.8, "dor"), (29.0, "grito"), (29.7, "dor"),
                   (30.7, "cansada"), (35.8, "choque"), (36.3, "dor"), (38.0, "cansada"), (38.6, "determinado"), (39.6, "grito"),
                   (41.9, "furioso"), (43.0, "grito"), (45.3, "determinado"), (46.8, "serio"), (51.5, "sorrindo"), (52.6, "feliz")],
         "bruno": [(0, "serio"), (2.1, "grito"), (3.0, "determinado"), (4.2, "grito"), (5.5, "irritado"), (6.55, "dor"),
                   (6.95, "furioso"), (7.3, "grito"), (8.2, "dor"), (8.6, "grito"), (10.15, "dor"), (10.4, "furioso"), (11.0, "grito"),
                   (11.95, "dor"), (12.2, "grito"), (12.45, "dor"), (12.8, "furioso"), (13.15, "dor"), (13.6, "sorrindo"),
-                  (14.05, "grito"), (15.2, "grito"), (16.5, "sorrindo"), (17.2, "dor"), (17.75, "furioso"), (20.6, "choque"),
+                  (14.05, "grito"), (15.2, "grito"), (16.5, "sorrindo"), (17.05, "dor"), (18.1, "furioso"), (20.6, "choque"),
                   (22.4, "dor"), (24.0, "furioso"), (24.9, "grito"), (27.6, "choque"), (28.0, "furioso"), (28.45, "dor"),
                   (28.7, "grito"), (29.1, "dor"), (29.4, "grito"), (30.5, "sorrindo"), (31.3, "serio"), (31.6, "furioso"),
                   (33.5, "grito"), (36.6, "sorrindo"), (40.3, "choque"), (41.6, "dor"), (43.8, "furioso"), (44.3, "grito"),
@@ -354,8 +398,8 @@ SUP_B = (31.3, 38.2)
 SUP_K = (39.0, 46.2)
 T_RASGO = 16.35
 def fogo_k(ta):
-    k = .5 + .5*any(h - .25 < ta < h + .2 for h in (5.05, 5.5, 5.75, 8.2, 9.2, 10.3, 10.45, 11.95, 12.45, 12.6, 13.15, 18.8, 28.45, 29.4))
-    if 16.85 < ta < 17.5 or 17.7 < ta < 18.35: k = 1.6
+    k = .5 + .5*any(h - .25 < ta < h + .2 for h in (5.05, 5.5, 5.75, 8.2, 9.2, 10.3, 10.45, 11.95, 12.45, 12.6, 13.15, 18.9, 28.45, 29.4))
+    if 16.4 < ta < 17.6 or 18.0 < ta < 18.6: k = 1.8
     if 19.0 < ta < 23.0: k = 1.3
     if 24.8 < ta < 27.6: k = 1.4
     if 39.0 < ta < 44.6: k = 1.6 + .8*seg(ta, 42.0, 44.4)
@@ -368,21 +412,30 @@ def carga_b(ta):
     if SUP_B[0] < ta < 36.4: c = 1.4
     if 44.0 < ta < 44.5: c = 1.2
     return c
+def furia_k(ta): return seg(ta, 16.38, 16.5)*(1 - seg(ta, 17.5, 18.0))   # ataque de fúria do Kenzo
 def martelo_na_mao(ta): return not (11.0 <= ta < 13.95 or ta >= 44.5)
 def elmo_na_cabeca(ta): return ta < 44.55
 
 # ================================================================== elmo nórdico de duas asas, olhos, capa
-def _asa(bx, by, s, cor, cor2, ang=0.0):
-    """asa emplumada que sobe para trás (unidade = s). Base em (bx, by)."""
-    P = lambda x, y: f"{x*s:.1f} {y*s:.1f}"
-    d = (f"M{P(0, 0)} C{P(.08, -.55)} {P(-.32, -1.15)} {P(-.98, -1.45)} Q{P(-.78, -1.08)} {P(-1.0, -.98)} "
-         f"Q{P(-.72, -.74)} {P(-.9, -.58)} Q{P(-.6, -.42)} {P(-.72, -.2)} Q{P(-.36, -.12)} {P(-.2, .14)}Z")
-    pena = f"M{P(-.06, -.12)} C{P(-.1, -.55)} {P(-.45, -1.0)} {P(-.86, -1.3)}"
-    return (f'<g transform="translate({bx:.1f},{by:.1f}) rotate({ang:.1f})"><path d="{d}" fill="{cor}" stroke="{TINTA}" stroke-width="9" stroke-linejoin="round"/>'
-            f'<path d="{pena}" fill="none" stroke="{cor2}" stroke-width="{.07*s:.1f}" stroke-linecap="round"/>'
-            f'<path d="M{P(-.3, -.35)} L{P(-.62, -.62)} M{P(-.25, -.15)} L{P(-.5, -.3)}" stroke="{TINTA}" stroke-width="5" stroke-linecap="round"/></g>')
+def _pena(L, w, cor, cor2):
+    """uma pena: lâmina com ponta, haste central e dois cortes na borda."""
+    return (f'<path d="M0 0 Q{w*.62:.1f} {-L*.42:.1f} {w*.1:.1f} {-L:.1f} Q{-w*.12:.1f} {-L*.95:.1f} {-w*.46:.1f} {-L*.55:.1f} Q{-w*.52:.1f} {-L*.2:.1f} 0 0Z" '
+            f'fill="{cor}" stroke="{TINTA}" stroke-width="6" stroke-linejoin="round"/>'
+            f'<path d="M0 {-L*.04:.1f} Q{w*.1:.1f} {-L*.5:.1f} {w*.06:.1f} {-L*.9:.1f}" fill="none" stroke="{cor2}" stroke-width="3.5" stroke-linecap="round"/>'
+            f'<path d="M{-w*.44:.1f} {-L*.5:.1f} L{-w*.2:.1f} {-L*.46:.1f} M{w*.42:.1f} {-L*.36:.1f} L{w*.18:.1f} {-L*.38:.1f}" stroke="{TINTA}" stroke-width="3"/>')
+def _asa(bx, by, s, cor, cor2, ang=0.0, sombra="#9BA3B0"):
+    """asa nórdica em leque: 6 penas longas (primárias) e 4 curtas por cima (cobertura), presa num botão."""
+    o = f'<g transform="translate({bx:.1f},{by:.1f}) rotate({ang:.1f})">'
+    for i in range(6):
+        a = -76 + i*11; L = s*(1.3 - i*.09)
+        o += f'<g transform="translate({-i*s*.025:.1f},{i*s*.02:.1f}) rotate({a:.1f})">{_pena(L, s*.3, sombra if i < 2 else cor, "#7E8796")}</g>'
+    for i in range(4):
+        a = -62 + i*15; L = s*(.62 - i*.05)
+        o += f'<g transform="translate({s*.04:.1f},{s*.03:.1f}) rotate({a:.1f})">{_pena(L, s*.34, cor2, "#A9B2BF")}</g>'
+    o += f'<ellipse cx="0" cy="0" rx="{s*.2:.1f}" ry="{s*.15:.1f}" fill="#C9A24A" stroke="{TINTA}" stroke-width="7"/></g>'
+    return o
 def elmo_svg(cx, cy, r, rachado=False):
-    o = _asa(cx - .05*r, cy - .78*r, 1.05*r, "#AEB5C0", "#D7DCE3", -8)               # asa do lado de lá (aparece atrás da cúpula)
+    o = _asa(cx - .05*r, cy - .8*r, .85*r, "#B8BFCA", "#D7DCE3", -6, "#8E97A5")               # asa do lado de lá (aparece atrás da cúpula)
     dome = f"M{cx - 1.05*r:.0f} {cy - .16*r:.0f} A{1.05*r:.0f} {1.1*r:.0f} 0 0 1 {cx + 1.05*r:.0f} {cy - .16*r:.0f}Z"
     o += f'<path d="{dome}" fill="#8E98A6" stroke="{TINTA}" stroke-width="11"/>'
     o += f'<path d="M{cx - .55*r:.0f} {cy - .8*r:.0f} A{.9*r:.0f} {.9*r:.0f} 0 0 1 {cx + .4*r:.0f} {cy - 1.02*r:.0f}" fill="none" stroke="#C3CBD6" stroke-width="{.1*r:.0f}" stroke-linecap="round"/>'
@@ -391,7 +444,7 @@ def elmo_svg(cx, cy, r, rachado=False):
     for i in range(6): o += f'<circle cx="{cx - .9*r + i*.36*r:.0f}" cy="{cy - .23*r:.0f}" r="{.035*r:.1f}" fill="#7A5A1E"/>'
     o += f'<rect x="{cx + .26*r:.0f}" y="{cy - .2*r:.0f}" width="{.13*r:.0f}" height="{.42*r:.0f}" rx="5" fill="#8E98A6" stroke="{TINTA}" stroke-width="8"/>'
     o += f'<circle cx="{cx - .32*r:.0f}" cy="{cy - .42*r:.0f}" r="{.17*r:.0f}" fill="#C9A24A" stroke="{TINTA}" stroke-width="8"/>'   # disco da têmpora
-    o += _asa(cx - .3*r, cy - .48*r, 1.35*r, "#EEF1F5", "#FFFFFF", 4)                 # asa grande do lado de cá, presa na têmpora
+    o += _asa(cx - .32*r, cy - .46*r, 1.05*r, "#EEF1F5", "#FFFFFF", 6)                 # asa grande do lado de cá, presa na têmpora
     if rachado:
         o += f'<polyline points="{cx - .1*r:.0f},{cy - 1.08*r:.0f} {cx + .05*r:.0f},{cy - .8*r:.0f} {cx - .12*r:.0f},{cy - .6*r:.0f} {cx + .08*r:.0f},{cy - .34*r:.0f}" fill="none" stroke="{TINTA}" stroke-width="8"/>'
     return o
@@ -448,27 +501,28 @@ def boneco(kind, ta, tr, ta_exp=None):
     o = ""
     if kind == "kenzo":
         o += capa_u(p, te, tr)
-        far = p["far"]; o += TR._linha(far, RG.LW) + FR.manopla_u(far, fogo_k(te)*.85, "fogo", tr, 3)
+        far = p["far"]; o += tubo(far) + junta(far[1]) + FR.manopla_u(far, fogo_k(te)*.85, "fogo", tr, 3)
     else:
-        far = p["far"]; o += TR._linha(far, RG.LW) + f'<circle cx="{far[2][0]:.1f}" cy="{far[2][1]:.1f}" r="11.5" fill="{TINTA}"/>'
+        far = p["far"]; o += tubo(far) + junta(far[1]) + mao3(far[2])
     for j in (0, 1):
         fx_, fy_, fa = p["feet"][j]
-        o += TR._linha([p["hip"], p["knees"][j], (fx_, fy_)], RG.LW) + RG._sapato(fx_, fy_, fa)
-    o += TR._linha([p["hip"], p["neck"]], RG.LW)
+        o += tubo([p["hip"], p["knees"][j], (fx_, fy_)]) + junta(p["knees"][j]) + RG._sapato(fx_, fy_, fa)
+    o += tubo([p["hip"], p["neck"]], RG.LW*1.25) + junta(p["hip"], RG.LW*.75) + junta(p["neck"], RG.LW*.6)
     hx, hy = p["head"]; k = RG.CAB_R/TR.R_CAB
-    cab = TR._cabeca(kind, 205, 222, "lado", ex, pisc, p["mola"])
+    cab = TR._cabeca(kind, 205, 222, "lado", ex, pisc, p["mola"]) + '<circle cx="205" cy="222" r="140" fill="url(#cab3)"/>'
     if kind == "bruno":
         if elmo_na_cabeca(te): cab += elmo_svg(205, 222, 140)
         cab += olhos_acesos("#7FE8FF", clamp(seg(te, SUP_B[0], SUP_B[0] + .25)*(1 - seg(te, SUP_B[1] - .4, SUP_B[1]))), tr)
     else:
         cab += olhos_acesos("#FFB040", clamp(seg(te, SUP_K[0], SUP_K[0] + .25)*(1 - seg(te, SUP_K[1] - .6, SUP_K[1]))), tr)
+        cab += olhos_acesos("#FF2A1A", furia_k(te), tr)
     o += f'<g transform="translate({hx:.2f},{hy:.2f}) rotate({p["head_rot"]:.1f}) scale({k:.4f}) translate(-205,-222)">{cab}</g>'
     near = p["near"]
     if kind == "kenzo":
-        o += TR._linha(near, RG.LW) + FR.manopla_u(near, fogo_k(te), "fogo", tr, 9)
+        o += tubo(near) + junta(near[1]) + FR.manopla_u(near, fogo_k(te), "fogo", tr, 9)
     else:
         if martelo_na_mao(te): o += FR.martelo_u(p["grip"], p["sa"], carga_b(te), tr)
-        o += TR._linha(near, RG.LW) + f'<circle cx="{near[2][0]:.1f}" cy="{near[2][1]:.1f}" r="11.5" fill="{TINTA}"/>'
+        o += tubo(near) + junta(near[1]) + mao3(near[2])
     X, sc, dy = p["X"], p["sc"], p["dy"]; ss = 1/(1 + p["jy"]/250)
     sombra = f'<ellipse cx="{X:.0f}" cy="{FLOOR + dy + 6:.0f}" rx="{110*ss*sc:.0f}" ry="{16*ss*sc:.0f}" fill="#000" opacity="{.4*ss:.2f}"/>'
     dx = tremor_golpe(kind, tr); sx_, sy_ = estica(kind, te)
@@ -507,7 +561,7 @@ class Dest:
         s.x = sum(p[0] + p[2]/2 for p in pecas)/len(pecas)
         s.sim = [s._simula(i, pc) for i, pc in enumerate(pecas)]
     def _simula(s, i, pc):
-        r = random.Random(s.seed*100 + i); x, y, w, h = pc; cx, cy = x + w/2, y + h/2
+        r = random.Random(s.seed*100 + i); x, y, w, h = pc[:4]; cx, cy = x + w/2, y + h/2
         dx, dy = cx - s.o[0], cy - s.o[1]; L = math.hypot(dx, dy) or 1
         v = s.f*r.uniform(500, 1300)*(1.2 - min(1, L/900)*.5)
         vx = dx/L*v + s.vies[0]*s.f + r.uniform(-120, 120); vy = dy/L*v - r.uniform(250, 700)*s.f + s.vies[1]*s.f
@@ -522,19 +576,20 @@ class Dest:
         if not x0 - 900 < s.x < x1 + 900: return ""
         if ta < s.t:
             o = ""
-            for i, (x, y, w, h) in enumerate(s.pecas):
-                o += (f'<rect x="{x:.0f}" y="{y:.0f}" width="{w:.0f}" height="{h:.0f}" rx="4" fill="{s.cor}" stroke="{TINTA}" stroke-width="8"/>'
+            for i, pc in enumerate(s.pecas):
+                x, y, w, h = pc[:4]; cor = pc[4] if len(pc) > 4 else s.cor
+                o += (f'<rect x="{x:.0f}" y="{y:.0f}" width="{w:.0f}" height="{h:.0f}" rx="4" fill="{cor}" stroke="{TINTA}" stroke-width="8"/>'
                       f'<rect x="{x + 6:.0f}" y="{y + 5:.0f}" width="{max(1, w - 12):.0f}" height="7" fill="#FFFFFF" opacity=".14"/>')
             if s.alt: o += s.alt
             return o
         e = ta - s.t; k = min(299, int(e*60)); o = ""
         for i, (tr_, tam) in enumerate(s.sim):
-            cx, cy, ang = tr_[k]; o += _bloco(cx, cy, tam, ang, s.seed*31 + i, s.cor)
+            cx, cy, ang = tr_[k]; pc = s.pecas[i]; o += _bloco(cx, cy, tam, ang, s.seed*31 + i, pc[4] if len(pc) > 4 else s.cor)
         return o
     def poeira(s, ta):
         e = ta - s.t
-        if not 0 <= e < 2.4: return ""
-        return (fumaca(s.x, FLOOR - 120, e, 10, 1.3*s.f, s.seed + 7, 2.0, "#5E5A66") + FX.poeira(s.x, FLOOR, e, n=24, s=2.2*s.f, dur=1.6)
+        if not 0 <= e < 1.6: return ""
+        return (fumaca(s.x, FLOOR - 120, e, 7, .9*s.f, s.seed + 7, 1.3, "#5E5A66") + FX.poeira(s.x, FLOOR, e, n=24, s=2.2*s.f, dur=1.6)
                 + FX.faiscas(s.x, FLOOR - 200, e, n=30, seed=s.seed, cor="#E8DCC8", vel=1300, g=1800, dur=.9))
 
 def _estatua(x):
@@ -559,6 +614,42 @@ def _torre(x):
     return [(x - 70 + (8 if j % 2 else -8), FLOOR - 100*(j + 1), 140, 100) for j in range(9)] + [(x - 95, FLOOR - 960, 190, 60)]
 def _obelisco(x):
     return [(x - 70 + j*6, FLOOR - 130*(j + 1), 140 - j*12, 130) for j in range(8)]
+def _casa(x):
+    """casa velha, grande, de madeira e pedra gasta, sem luz: blocos faltando, tábuas tortas, telhado com buracos."""
+    o = []; r = random.Random(41); W, H = 140, 110
+    cores = ("#5E4E3E", "#54463A", "#4A3E32", "#665444", "#4E4438")
+    for j in range(6):            # 7 colunas × 6 fiadas = paredes de 2 andares
+        for i in range(7):
+            if (i, j) in ((1, 3), (5, 2), (6, 5), (0, 5)): continue   # blocos que já caíram
+            o.append((x - 490 + i*W, FLOOR - H*(j + 1), W, H, cores[r.randrange(5)]))
+    for j in range(5):            # telhado em degraus de telhas
+        w = 1100 - j*200; n = max(1, int(w//130))
+        for i in range(n):
+            if r.random() < .12: continue
+            o.append((x - w/2 + i*(w/n), FLOOR - 660 - j*70, w/n, 70, "#4A2C26" if (i + j) % 2 else "#5A3630"))
+    o.append((x + 230, FLOOR - 940, 70, 160, "#4A4644"))   # chaminé quebrada
+    return o
+def _casa_alt(x):
+    T = TINTA; Y = FLOOR; o = []
+    o.append(f'<polygon points="{x - 560},{Y - 650} {x},{Y - 1020} {x + 560},{Y - 650}" fill="#4E302A" stroke="{T}" stroke-width="10" stroke-linejoin="round"/>')
+    o += [f'<line x1="{x - 560 + i*56}" y1="{Y - 650}" x2="{x}" y2="{Y - 1020}" stroke="#3A221E" stroke-width="4"/>' for i in range(1, 20)]
+    o.append(f'<polygon points="{x - 210},{Y - 760} {x - 120},{Y - 800} {x - 90},{Y - 720} {x - 180},{Y - 700}" fill="#141418"/>')   # buraco no telhado
+    o.append(f'<polygon points="{x + 150},{Y - 700} {x + 250},{Y - 730} {x + 230},{Y - 670}" fill="#141418"/>')
+    o.append(f'<rect x="{x + 230}" y="{Y - 960}" width="70" height="160" fill="#4A4644" stroke="{T}" stroke-width="8"/>')
+    o.append(f'<polygon points="{x + 230},{Y - 960} {x + 265},{Y - 990} {x + 300},{Y - 960}" fill="#4A4644" stroke="{T}" stroke-width="6"/>')
+    o.append(f'<rect x="{x - 490}" y="{Y - 345}" width="980" height="16" fill="#3A2C22" stroke="{T}" stroke-width="5"/>')     # viga entre andares, torta
+    # porta caída de lado e janelas escuras, tábuas pregadas em X
+    o.append(f'<rect x="{x - 80}" y="{Y - 230}" width="140" height="230" fill="#141216" stroke="{T}" stroke-width="8"/>')
+    o.append(f'<rect x="{x - 70}" y="{Y - 225}" width="60" height="225" fill="#3A2818" stroke="{T}" stroke-width="6" transform="rotate(-9 {x - 40} {Y})"/>')
+    for wx, wy in ((x - 360, Y - 300), (x + 200, Y - 300), (x - 360, Y - 560), (x + 200, Y - 560), (x - 80, Y - 560)):
+        o.append(f'<rect x="{wx}" y="{wy}" width="130" height="110" fill="#121218" stroke="{T}" stroke-width="8"/>')
+        o.append(f'<line x1="{wx - 10}" y1="{wy + 10}" x2="{wx + 140}" y2="{wy + 100}" stroke="#5A4634" stroke-width="16" stroke-linecap="round"/>')
+        o.append(f'<line x1="{wx - 10}" y1="{wy + 95}" x2="{wx + 140}" y2="{wy + 20}" stroke="#4E3E2E" stroke-width="14" stroke-linecap="round"/>')
+    for a, b, c, d in ((x - 430, Y - 640, x - 380, Y - 470), (x - 380, Y - 470, x - 410, Y - 380), (x + 420, Y - 250, x + 360, Y - 90),
+                       (x + 30, Y - 640, x + 70, Y - 590)):   # rachaduras
+        o.append(f'<line x1="{a}" y1="{b}" x2="{c}" y2="{d}" stroke="#1A1410" stroke-width="5" stroke-linecap="round"/>')
+    o.append(f'<path d="M{x - 490},{Y - 30} q 120,-60 260,-10 t 300,-20 t 430,30 L {x + 490},{Y} L {x - 490},{Y} Z" fill="#2E3A2A" opacity=".8"/>')   # mato na base
+    return "".join(o)
 def _luz_lanterna(x): return f'<rect x="{x - 40:.0f}" y="{FLOOR - 318:.0f}" width="80" height="74" fill="#FFC060" opacity=".85"/>' + halo(x, FLOOR - 280, 220, "gFo", .7)
 D = Dest
 OBJ = {
@@ -566,7 +657,7 @@ OBJ = {
     "COL_L2": D(_coluna(-2900), 45.23, (-2900, FLOOR - 250), 1.3, (-700, -150), seed=12),
     "COL_L1": D(_coluna(-2400), 23.25, (-2400, FLOOR - 450), 1.2, (-500, -200), seed=13),
     "ARCO": D(_arco(-1750), 10.85, (-1700, FLOOR - 520), 1.1, (-600, 0), seed=2),
-    "ROCHAO": D(_rocha(-1330), 17.45, (-1200, FLOOR - 150), 1.1, (-500, -100), cor="#5A5450", seed=14),
+    "CASA": D(_casa(-1500), 17.7, (-1150, FLOOR - 260), 1.6, (-700, -300), cor="#5E4E3E", seed=14, alt=_casa_alt(-1500)),
     "LANTERNA": D(_lanterna(-750), 27.6, (-750, FLOOR - 300), 1.0, (0, -200), seed=15, alt=_luz_lanterna(-750)),
     "ARVORE": D(_arvore(-150), 34.8, (-150, FLOOR - 300), .9, (0, 0), cor="#4A3A30", seed=3),
     "MURO2": D(_muro(560), 14.45, (560, FLOOR - 200), 1.0, (600, -100), seed=16),
@@ -721,8 +812,9 @@ def _p_golpe(h):
            11.95: lambda: punho_w(11.95), 12.2: lambda: punho_w(12.2, 1, "bruno"), 12.45: lambda: punho_w(12.45, 1),
            12.6: lambda: punho_w(12.6), 12.85: lambda: head_w("bruno", 12.85), 13.15: lambda: punho_w(13.15),
            13.8: lambda: hip_w("kenzo", 13.8), 14.1: lambda: martelo_w(14.1), 14.45: lambda: hip_w("kenzo", 14.45),
-           16.35: lambda: hip_w("kenzo", 16.35), 17.2: lambda: punho_w(17.2), 17.45: lambda: hip_w("bruno", 17.45),
-           18.8: lambda: punho_w(18.8), 23.25: lambda: hip_w("bruno", 23.25),
+           16.35: lambda: hip_w("kenzo", 16.35), 17.05: lambda: punho_w(17.05, 1), 17.12: lambda: punho_w(17.12), 17.19: lambda: punho_w(17.19, 1),
+           17.26: lambda: punho_w(17.26), 17.33: lambda: punho_w(17.33, 1), 17.45: lambda: punho_w(17.45), 17.7: lambda: hip_w("bruno", 17.7),
+           18.9: lambda: punho_w(18.9), 23.25: lambda: hip_w("bruno", 23.25),
            28.45: lambda: punho_w(28.45), 28.8: lambda: martelo_w(28.8), 29.1: lambda: pe_w("kenzo", 29.1),
            29.4: lambda: punho_w(29.4), 29.7: lambda: martelo_w(29.7), 30.0: lambda: martelo_w(30.0),
            41.05: lambda: (punho_w(41.05)[0], FLOOR - 20), 45.23: lambda: (-2900, FLOOR - 300), 45.38: lambda: (-3300, FLOOR - 300)}
@@ -731,14 +823,21 @@ PAL_G = {6.55: "raio", 7.6: "raio", 8.7: "raio", 10.55: "raio", 12.2: "raio", 12
          28.8: "raio", 29.7: "raio", 30.0: "raio", 45.23: "fogo", 45.38: "fogo"}
 def fx_golpes(ta, tr):
     o = ""
-    for h, _, k, _ in GOLPES:
+    for h, quem, k, _ in GOLPES:
         age = tr - rt(h)
         if not -0.01 <= age < 1.6: continue
         p = _p_golpe(h)
         if p is None: continue
-        pal = PAL_G.get(h, "fogo"); cor = "#FFF4D0" if pal == "fogo" else "#E0FAFF"
-        o += explosao(p, age, .4 + .5*k, pal, int(h*10)) + estrela(p, age, .7 + .6*k, .2, cor)
-        o += FX.faiscas(p[0], p[1], age, n=40, seed=int(h*7), cor=PAL[pal][2], vel=1300 + 600*k, g=1300, dur=.55)
+        pal = PAL_G.get(h, "fogo"); cor = "#FFF4D0" if pal == "fogo" else "#E0FAFF"; e = esc(h); ke = k*e
+        if quem in ("kenzo", "bruno"):   # soco/martelada no corpo: impacto limpo, SEM fumaça, para ver a trocação
+            if age < .3:
+                u = eout(age/.3); o += halo(p[0], p[1], 260*ke*(1 - u) + 40, "gFo" if pal == "fogo" else "gRa", .8*(1 - u))
+                o += f'<ellipse cx="{p[0]:.0f}" cy="{p[1]:.0f}" rx="{30 + 260*ke*u:.0f}" ry="{30 + 200*ke*u:.0f}" fill="none" stroke="{cor}" stroke-width="{14*(1 - u):.1f}" opacity="{1 - u:.2f}"/>'
+            o += estrela(p, age, .35 + .6*ke, .16, cor)
+            o += FX.faiscas(p[0], p[1], age, n=int(10 + 30*ke), seed=int(h*7), cor=PAL[pal][2], vel=900 + 800*ke, g=1300, dur=.45)
+            continue
+        o += explosao(p, age, .3 + .55*ke, pal, int(h*10)) + estrela(p, age, .6 + .6*ke, .2, cor)
+        o += FX.faiscas(p[0], p[1], age, n=int(20 + 30*ke), seed=int(h*7), cor=PAL[pal][2], vel=1300 + 600*ke, g=1300, dur=.55)
         if age < 1.0:   # lascas de pedra/metal
             r = random.Random(int(h*13))
             for i in range(8):
@@ -851,43 +950,49 @@ def lancas(ta, tr):
         elif t0 <= ta < t1:
             u = ein(seg(ta, t0, t1)); x, y = mix(base[0], alvo[0], u), mix(base[1], alvo[1], u); ang = math.degrees(math.atan2(alvo[1] - base[1], alvo[0] - base[0]))
             o += lanca(x, y, ang, tr, 1.1, i) + raio(base, (x, y), int(tr*30) + i, .9, 2)
-        o += explosao(alvo if i < 2 else hip_w("kenzo", T_RASGO), tr - rt(t1), 1.6, "raio", 70 + i)
+        o += explosao(alvo if i < 2 else hip_w("kenzo", T_RASGO), tr - rt(t1), 1.6, "raio", 70 + i) if i < 2 else ""
     return o
 
 # ---- investida, sopro de fogo, pedra arremessada
 def investida(ta, tr):
     o = ""
-    if 16.85 <= ta < 17.25:
+    k = furia_k(ta)
+    if k > 0:   # aura vermelha da fúria
+        hk = hip_w("kenzo", ta); kk = k*(.45 if 16.95 < ta < 17.5 else 1.0)   # na rajada de socos a aura recua
+        o += halo(hk[0], hk[1] - 200, 420*kk, "gFo", .35*kk)
+        for j in range(5): o += chama(hk[0] + (j - 2)*60, FLOOR - 10, (45 + 15*(j % 3))*kk, tr + j, 80 + j, "fogo", 1.2)
+        o += brasas_em(hk[0], hk[1] - 100, tr, 18, 85, 320*kk)
+    if 16.75 <= ta < 17.0:
         for i in range(12):
             q = punho_w(ta - i*.025); o += chama(q[0] + 40*i, q[1], 90 - 7*i, tr, i, "fogo", .5)
         o += halo(punho_w(ta)[0], punho_w(ta)[1], 300, "gFo", .9)
     return o
 def sopro_fogo(ta, tr, frente=True):
     """lança-chamas pelas duas manoplas (17.75–18.35), abrindo em leque ao bater no martelo-escudo."""
-    if not 17.7 <= ta < 18.45: return ""
-    k = seg(ta, 17.7, 17.8)*(1 - seg(ta, 18.3, 18.45)); o = ""
-    p0 = punho_w(ta, 0); p1 = punho_w(ta, 1); esc = martelo_w(ta); alc = mix(p0[0], esc[0] + 60, eout(seg(ta, 17.7, 17.9)))
+    if not 18.0 <= ta < 18.65: return ""
+    k = seg(ta, 18.0, 18.1)*(1 - seg(ta, 18.5, 18.65)); o = ""
+    p0 = punho_w(ta, 0); p1 = punho_w(ta, 1); esc = martelo_w(ta); alc = mix(p0[0], esc[0] + 60, eout(seg(ta, 18.0, 18.2)))
     for q, base in ((1, p1), (0, p0)):
         for i in range(16):
             s = (i/16 + tr*3.1) % 1; x = mix(base[0], alc, s); y = mix(base[1], esc[1], s) + 30*math.sin(tr*20 + i*1.7)*s
             o += chama(x, y, (30 + 80*s)*k, tr, i + 9*q, "fogo", .45)
             if i % 3 == 0: o += halo(x, y, (140 + 160*s)*k, "gFo", .55)
-    if seg(ta, 17.7, 17.9) >= 1:   # leque no escudo
+    if seg(ta, 18.0, 18.2) >= 1:   # leque no escudo
         for j in range(10):
             a = -1.3 + j*.29; L = 220 + 120*math.sin(tr*14 + j)
             o += chama(esc[0] + 50 + math.cos(a)*L*.4, esc[1] + math.sin(a)*L, 60*k, tr, 30 + j, "fogo", .5)
         o += halo(esc[0], esc[1], 420*k, "gFo", .9) + arcos(esc[0], esc[1], 150, tr, 4, 8, .8) + brasas_em(esc[0], esc[1], tr, 24, 33, 400)
     return o
 def pedra_lancada(ta, tr):
-    if not 18.42 <= ta < 18.8: return ""
-    p0 = punho_w(18.5, 1, "bruno")
-    if ta < 18.5: x, y = punho_w(ta, 1, "bruno"); x, y = x, y - 50
-    else: x, y = _voo(p0, punho_w(18.8), seg(ta, 18.5, 18.8), 140)
+    if not 18.6 <= ta < 18.9: return ""
+    p0 = punho_w(18.65, 1, "bruno")
+    if ta < 18.65: x, y = punho_w(ta, 1, "bruno"); x, y = x, y - 50
+    else: x, y = _voo(p0, punho_w(18.9), seg(ta, 18.65, 18.9), 140)
     return _bloco(x, y, 110, ta*500, 77, "#5A5450") + arcos(x, y, 90, tr, 2, 4, .5)
 def pedra_quebra(ta, tr):
-    age = ta - 18.8
+    age = ta - 18.9
     if not 0 <= age < 1.2: return ""
-    p = punho_w(18.8); r = random.Random(81); o = ""
+    p = punho_w(18.9); r = random.Random(81); o = ""
     for i in range(16):
         vx, vy = r.uniform(-1500, 300), r.uniform(-1300, -200)
         o += _bloco(p[0] + vx*age, min(FLOOR - 10, p[1] + vy*age + 2200*age*age), r.uniform(18, 46), age*700*(i % 3 - 1), 810 + i, "#5A5450")
@@ -901,20 +1006,44 @@ def furacao_x(ta):
     return mix(-1230, -1900, seg(ta, 22.85, 23.6))
 def furacao_k(ta): return eout(seg(ta, 19.2, 20.2))*(1 - seg(ta, 22.9, 23.6))
 def funil(cx, k, tr, lado, esc=1.0, alt=15, seed=0):
-    """funil de fogo girando. lado=-1: metade de trás; lado=1: metade da frente."""
+    """furacão de fogo cheio: corpo em 5 camadas de cor (atrás) + faixas em espiral, chamas e borda (na frente)."""
     if k <= 0: return ""
+    pts = []
+    for i in range(alt + 1):
+        y = FLOOR - 10 - i*100*esc*k; rr = (60 + i*36)*esc*(.5 + .5*k)
+        pts.append((cx + 46*esc*math.sin(tr*2.2 + i*.45), y, rr))
     o = ""
-    for i in range(alt):
-        y = FLOOR - 40 - i*100*esc*k; rr = (90 + i*32)*esc*(.5 + .5*k); w = 18 + 10*math.sin(tr*3 + i)
-        cx_i = cx + 40*esc*math.sin(tr*2.2 + i*.45)
-        for j in range(6):
-            a = tr*(9 - i*.25) + j/6*2*math.pi + i*.7
-            if (math.sin(a) > 0) != (lado > 0): continue
-            x = cx_i + math.cos(a)*rr; yy = y + math.sin(a)*rr*.22
-            o += chama(x, yy, (32 + 10*(j % 2))*esc*k, tr, seed + i*7 + j, "fogo", .6)
-        arco = f"M{cx_i - rr:.0f} {y:.0f} A{rr:.0f} {rr*.22:.0f} 0 0 {1 if lado > 0 else 0} {cx_i + rr:.0f} {y:.0f}"
-        o += f'<path d="{arco}" fill="none" stroke="{"#FFB040" if lado > 0 else "#FF5A10"}" stroke-width="{w*esc*k:.1f}" opacity="{.55 if lado > 0 else .8}"/>'
-    if lado < 0: o = halo(cx, FLOOR - 700*esc*k, 900*esc*k, "gFo", .7*k) + o
+    if lado < 0:
+        o += halo(cx, FLOOR - 700*esc*k, 1000*esc*k, "gFo", .75*k)
+        for fr, cor, op in ((1.0, "#6A1806", .95), (.82, "#B8360C", .92), (.62, "#F0641A", .9), (.42, "#FFA032", .88), (.2, "#FFE6A0", .85)):
+            L = [(x - r*fr + 9*esc*math.sin(tr*9 + i*1.3), y) for i, (x, y, r) in enumerate(pts)]
+            Rr = [(x + r*fr + 9*esc*math.sin(tr*8 + i*1.1 + 2), y) for i, (x, y, r) in enumerate(pts)]
+            o += f'<polygon points="{" ".join(f"{a:.0f},{b:.0f}" for a, b in L + Rr[::-1])}" fill="{cor}" opacity="{op*k:.2f}" stroke-linejoin="round"/>'
+        for j in range(7):   # faixas escuras do lado de trás
+            seg_ = []
+            for i, (x, y, r) in enumerate(pts):
+                a = tr*(7 - i*.2) + j/7*2*math.pi + i*.5
+                if math.sin(a) <= 0: seg_.append((x + math.cos(a)*r*.9, y + math.sin(a)*r*.18))
+            if len(seg_) > 1: o += f'<polyline points="{" ".join(f"{a:.0f},{b:.0f}" for a, b in seg_)}" fill="none" stroke="#5A1406" stroke-width="{14*esc*k:.1f}" opacity=".5"/>'
+        o += f'<path d="M{pts[0][0] - pts[0][2]*1.4:.0f} {FLOOR:.0f} A{pts[0][2]*1.4:.0f} {pts[0][2]*.3:.0f} 0 0 1 {pts[0][0] + pts[0][2]*1.4:.0f} {FLOOR:.0f}" fill="none" stroke="#FFB040" stroke-width="{16*esc*k:.1f}" opacity=".6"/>'
+        return o
+    for j in range(9):   # faixas claras em espiral passando pela frente
+        seg_, segs = [], []
+        for i, (x, y, r) in enumerate(pts):
+            a = tr*(8 - i*.2) + j/9*2*math.pi + i*.55
+            if math.sin(a) > 0: seg_.append((x + math.cos(a)*r, y + math.sin(a)*r*.2))
+            elif seg_: segs.append(seg_); seg_ = []
+        segs.append(seg_)
+        for q in segs:
+            if len(q) > 1:
+                pp = " ".join(f"{a:.0f},{b:.0f}" for a, b in q)
+                o += f'<polyline points="{pp}" fill="none" stroke="#FF8A20" stroke-width="{26*esc*k:.1f}" opacity=".45" stroke-linecap="round"/>'
+                o += f'<polyline points="{pp}" fill="none" stroke="#FFE6A0" stroke-width="{9*esc*k:.1f}" opacity=".75" stroke-linecap="round"/>'
+    for i, (x, y, r) in enumerate(pts[::2]):
+        a = tr*7 + i*1.3
+        if math.sin(a) > 0: o += chama(x + math.cos(a)*r, y, (40 + 4*i)*esc*k, tr, seed + i, "fogo", .7)
+    x, y, r = pts[-1]
+    o += f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{r:.0f}" ry="{r*.2:.0f}" fill="none" stroke="#FFD27A" stroke-width="{12*esc*k:.1f}" opacity=".7"/>'
     return o
 def furacao(ta, tr, lado):
     k = furacao_k(ta)
@@ -962,7 +1091,9 @@ def choque(ta, tr):
         o += _bloco(x, FLOOR - h, s_*1.3, tr*40*(i % 3 - 1) + i*20, 300 + i)
     return o
 def choque_fim(ta, tr):
-    o = explosao((-750, FLOOR - 380), tr - rt(27.6), 3.6, "fogo", 9) + explosao((-750, FLOOR - 380), tr - rt(27.6) - .08, 2.8, "raio", 10)
+    op = 1 - seg(ta, 27.95, 28.35)   # a nuvem some antes da trocação de socos
+    o = (f'<g opacity="{op:.2f}">' + explosao((-750, FLOOR - 380), tr - rt(27.6), 2.3, "fogo", 9)
+         + explosao((-750, FLOOR - 380), tr - rt(27.6) - .08, 1.8, "raio", 10) + '</g>') if op > 0 else ""
     r = random.Random(12)
     if 27.6 <= ta < 28.7:
         for i in range(18):
@@ -970,7 +1101,7 @@ def choque_fim(ta, tr):
             o += _bloco(x + (x + 750)*e*2.5, FLOOR - 560*sub - 900*e*sub + 2600*e*e, s_*1.3, e*500, 300 + i)
     return o
 def fumaca_luta(ta, tr, frente=False):
-    k = seg(ta, 27.7, 28.4)*(1 - seg(ta, 30.4, 31.4))
+    k = .35*seg(ta, 27.7, 28.0)*(1 - seg(ta, 28.2, 28.6))   # só a poeira da explosão; a trocação fica limpa
     if k <= 0: return ""
     o = ""; r = random.Random(5 if frente else 6)
     for i in range(9 if frente else 14):
@@ -1019,7 +1150,7 @@ def furia(ta, tr):
         for j in range(6): o += raio((kx + 260*(j - 2.5), -2600), (kx + 90*(j - 2.5), FLOOR), int(tr*30)*3 + j, 3.2, 4)
         R_ = 200 + 3000*eout(e)
         o += f'<ellipse cx="{kx}" cy="{FLOOR}" rx="{R_:.0f}" ry="{R_*.12:.0f}" fill="none" stroke="#BFF6FF" stroke-width="{40*(1 - e):.0f}" opacity="{1 - e:.2f}"/>'
-    o += explosao((kx, FLOOR - 100), tr - rt(36.2), 3.6, "raio", 77) + explosao((kx, FLOOR - 60), tr - rt(36.2) - .1, 2.6, "fogo", 78)
+    o += explosao((kx, FLOOR - 100), tr - rt(36.2), 2.4, "raio", 77) + explosao((kx, FLOOR - 60), tr - rt(36.2) - .1, 1.8, "fogo", 78)
     return o
 
 # ---- PUNHO DO VULCÃO (Kenzo): chão, horizontal, lava
@@ -1093,60 +1224,70 @@ def hkx(a): return hk_(a)[0]
 def hbx(a): return hb_(a)[0]
 def meio(a): return (hk_(a)[0] + hb_(a)[0])/2
 cy_ = FR.cy_chao
-CAMK = [  # (t, cx, cy, z, rol, easing para a próxima)
-    (1.6, lambda a: head_w("bruno", a)[0] + 30, lambda a: head_w("bruno", a)[1] + 30, 2.3, 4, "s"),
-    (2.1, lambda a: head_w("bruno", a)[0], lambda a: head_w("bruno", a)[1] + 220, 1.0, -3, "s"),
+def _olho(kind):
+    """ponto entre os olhos (para o close extremo da suprema)."""
+    def fx(a): p = pose(kind, a); h = mw(p, p["head"]); return h[0] + (1 if p["xs"] >= 0 else -1)*40*p["sc"]
+    def fy(a): return head_w(kind, a)[1] + 6
+    return fx, fy
+olho_b_x, olho_b_y = _olho("bruno"); olho_k_x, olho_k_y = _olho("kenzo")
+def cab(kind, dx=0, dy=0): return (lambda a: head_w(kind, a)[0] + dx), (lambda a: head_w(kind, a)[1] + dy)
+CAMK = [  # (t, cx, cy, z, rol, easing) — nunca parada, nunca repete o mesmo ângulo; closes (z ≥ 2) só os 4 marcados
+    (1.6, *cab("bruno", 30, 140), 1.3, 4, "s"), (2.1, *cab("bruno", -80, 280), .95, -3, "s"),
     (3.0, -3300, cy_(.42) - 260, .42, -4, "s"),                                     # viagem: colunata → centro
-    (4.4, 0, cy_(.5) - 40, .5, 0, "s"), (4.6, meio, cy_(.62) - 40, .62, -2, "h"),
-    (5.0, meio, FLOOR - 380, 1.05, 4, "s"), (5.35, meio, cy_(.8) - 40, .8, -3, "s"),
-    (5.95, meio, FLOOR - 560, .62, 2, "s"),
-    (6.3, lambda a: head_w("bruno", a)[0] + 80, lambda a: head_w("bruno", a)[1] - 60, 1.3, -6, "s"),
-    (6.7, meio, cy_(.66) - 40, .66, 3, "s"), (7.4, meio, cy_(.56) - 40, .56, -2, "h"),
-    (8.1, lambda a: head_w("bruno", a)[0] + 100, lambda a: head_w("bruno", a)[1] + 140, 1.1, 5, "h"),
-    (8.35, meio, cy_(.55) - 40, .55, -2, "s"),
-    (9.1, 400, cy_(.42) - 40, .42, 0, "s"), (9.75, 1000, cy_(.44) - 40, .44, 2, "s"), (10.2, -100, cy_(.46) - 40, .46, -1, "s"),
-    (10.6, -900, cy_(.42) - 40, .42, 0, "s"), (10.95, -300, cy_(.45) - 40, .45, 0, "s"),
+    (4.4, -200, cy_(.5) - 40, .5, 0, "s"), (4.6, meio, cy_(.62) - 40, .62, -2, "s"),
+    (5.0, lambda a: meio(a) + 60, FLOOR - 440, .85, 3, "s"), (5.35, lambda a: meio(a) - 80, cy_(.76) - 60, .76, -3, "s"),
+    (5.95, meio, FLOOR - 620, .6, 2, "s"), (6.3, *cab("bruno", 140, -40), .95, -6, "s"),
+    (6.7, lambda a: meio(a) + 100, cy_(.66) - 80, .66, 3, "s"), (7.4, lambda a: meio(a) - 120, cy_(.56) - 20, .56, -2, "s"),
+    (8.1, *cab("bruno", 120, 200), .95, 5, "s"), (8.35, meio, cy_(.55) - 60, .55, -2, "s"),
+    (9.1, 400, cy_(.42) - 40, .42, 0, "s"), (9.75, 1000, cy_(.44) - 120, .44, 2, "s"), (10.2, -100, cy_(.46) - 20, .46, -1, "s"),
+    (10.6, -900, cy_(.42) - 80, .42, 0, "s"), (10.95, -300, cy_(.45) - 40, .45, 2, "s"),
     (11.0, lambda a: martelo_voo(a)[0]*.7, cy_(.42) - 60, .42, -3, "s"),
     (11.65, 1300, cy_(.45) - 40, .45, 3, "s"), (11.85, meio, cy_(.7) - 40, .7, 0, "s"),
-    (12.6, meio, FLOOR - 430, 1.0, -4, "s"), (13.2, meio, cy_(.6) - 40, .6, 2, "s"),
+    (12.6, lambda a: meio(a) + 40, FLOOR - 450, .9, -4, "s"), (13.2, lambda a: meio(a) - 60, cy_(.6) - 80, .6, 2, "s"),
     (13.45, lambda a: martelo_voo(a)[0]*.5 + meio(a)*.5, cy_(.42) - 40, .42, -2, "s"),
-    (13.9, meio, cy_(.62) - 40, .62, 3, "h"), (14.1, meio, FLOOR - 430, .9, -5, "s"),
-    (14.6, 400, cy_(.5) - 40, .5, 0, "s"), (15.0, 300, cy_(.44) - 160, .44, 0, "s"),
+    (13.9, meio, cy_(.62) - 40, .62, 3, "s"), (14.1, lambda a: meio(a) + 80, FLOOR - 440, .82, -5, "s"),
+    (14.6, 450, cy_(.5) - 40, .5, 0, "s"), (15.0, 250, cy_(.44) - 160, .44, 0, "s"),
     (15.45, 700, cy_(.42) - 120, .42, 2, "s"), (16.1, hkx, cy_(.55) - 40, .55, -2, "s"),
-    (16.35, hkx, FLOOR - 430, .95, 5, "s"), (16.7, 500, cy_(.42) - 40, .42, 0, "s"),
-    (17.2, lambda a: punho_w(a)[0], FLOOR - 420, .8, -4, "s"), (17.5, -800, cy_(.45) - 40, .45, 0, "s"),
-    (18.4, -700, cy_(.5) - 40, .5, 2, "s"),
+    (16.35, lambda a: hkx(a) - 60, FLOOR - 430, .88, 5, "s"),
+    (16.45, *cab("kenzo", 30, 20), 2.6, -4, "s"),                                   # CLOSE 1: o grito da fúria
+    (16.8, *cab("kenzo", 10, 40), 3.0, 3, "s"),
+    (16.9, meio, FLOOR - 420, .7, -3, "s"), (17.4, lambda a: meio(a) + 40, FLOOR - 430, .8, 4, "s"),
+    (17.7, -1000, cy_(.45) - 40, .45, 0, "s"), (18.6, -650, cy_(.5) - 80, .5, 2, "s"),
     (19.0, -500, cy_(.48) - 140, .48, -3, "s"), (20.2, -800, cy_(.36) - 200, .36, 3, "s"),
-    (21.5, lambda a: hbx(a), lambda a: hb_(a)[1] - 100, .55, -4, "s"), (22.4, -1300, cy_(.36) - 300, .36, 3, "s"),
-    (22.9, -1800, cy_(.4) - 60, .4, -2, "s"), (23.6, -2000, cy_(.5) - 40, .5, 0, "s"),
-    (24.3, -1200, cy_(.45) - 60, .45, 0, "s"), (24.9, -750, cy_(.5) - 60, .5, -3, "s"),
-    (25.8, -700, cy_(.75, 1150) - 60, .75, 5, "h"), (26.6, -900, FLOOR - 400, 1.15, -6, "s"),
-    (27.3, -750, cy_(.55) - 60, .55, 2, "s"), (27.9, -750, cy_(.45) - 60, .45, 0, "s"),
-    (28.3, meio, cy_(.65) - 40, .65, 2, "h"),
-    (28.45, lambda a: punho_w(a)[0], FLOOR - 450, 1.0, -5, "h"), (28.8, lambda a: martelo_w(a)[0], FLOOR - 450, .95, 6, "h"),
-    (29.1, meio, FLOOR - 430, 1.05, -4, "h"), (29.4, meio, FLOOR - 420, 1.25, 3, "h"),
-    (29.7, meio, cy_(.8) - 40, .8, -2, "s"), (30.0, -200, cy_(.5) - 40, .5, 4, "s"), (30.9, -300, cy_(.48) - 40, .48, 0, "s"),
-    (31.2, lambda a: head_w("bruno", a)[0] - 20, lambda a: head_w("bruno", a)[1] + 20, 2.4, -3, "s"),
-    (31.9, lambda a: hbx(a), lambda a: hb_(a)[1] - 200, 1.0, 4, "s"),
-    (32.6, lambda a: hbx(a) + 200, lambda a: hb_(a)[1] + 50, .42, 0, "s"),
+    (21.5, hbx, lambda a: hb_(a)[1] - 100, .55, -4, "s"), (22.4, -1300, cy_(.36) - 300, .36, 3, "s"),
+    (22.9, -1800, cy_(.4) - 60, .4, -2, "s"), (23.6, -2050, cy_(.5) - 40, .5, 0, "s"),
+    (24.3, -1250, cy_(.45) - 60, .45, 0, "s"), (24.9, -750, cy_(.5) - 60, .5, -3, "s"),
+    (25.8, -650, cy_(.75, 1150) - 60, .75, 5, "s"), (26.6, -900, FLOOR - 420, .92, -6, "s"),
+    (27.3, -750, cy_(.55) - 60, .55, 2, "s"), (27.9, -800, cy_(.45) - 60, .45, 0, "s"),
+    (28.3, meio, cy_(.65) - 40, .65, 2, "s"),
+    (28.45, lambda a: punho_w(a)[0], FLOOR - 460, .86, -5, "s"), (28.8, lambda a: martelo_w(a)[0], FLOOR - 440, .8, 6, "s"),
+    (29.1, meio, FLOOR - 430, .9, -4, "s"), (29.4, lambda a: meio(a) + 60, FLOOR - 420, .95, 3, "s"),
+    (29.7, meio, cy_(.78) - 40, .78, -2, "s"), (30.0, -150, cy_(.5) - 40, .5, 4, "s"), (30.9, -450, cy_(.48) - 40, .48, 0, "s"),
+    (31.2, olho_b_x, olho_b_y, 4.4, -3, "s"),                                         # CLOSE 2: olhos do Bruno acendendo
+    (31.9, *cab("bruno", 0, 60), 2.2, 2, "s"),
+    (32.3, hbx, lambda a: hb_(a)[1] - 200, .9, 4, "s"),
+    (32.9, lambda a: hbx(a) + 200, lambda a: hb_(a)[1] + 50, .42, 0, "s"),
     (34.1, 400, cy_(.33) - 200, .33, -3, "s"), (35.5, lambda a: hbx(a) + 300, lambda a: hb_(a)[1] + 150, .45, 2, "s"),
-    (35.95, 300, FLOOR - 400, .7, 6, "h"),
+    (35.95, *cab("kenzo", 0, 120), 1.25, 6, "s"),                                    # expressão do Kenzo olhando o céu
     (36.2, 0, cy_(.36) - 60, .36, 0, "s"), (37.4, -300, cy_(.42) - 40, .42, 0, "s"),
-    (38.3, lambda a: punho_w(a)[0], lambda a: punho_w(a)[1], 2.0, -4, "h"),
-    (38.8, lambda a: head_w("kenzo", a)[0] - 20, lambda a: head_w("kenzo", a)[1] + 20, 2.3, 3, "s"),
-    (39.6, hkx, FLOOR - 500, .6, -3, "s"), (40.9, -200, cy_(.42) - 40, .42, 0, "s"),
-    (41.8, -500, cy_(.4) - 60, .4, 2, "s"), (42.3, lambda a: punho_w(a)[0] - 150, lambda a: punho_w(a)[1], .8, 4, "s"),
+    (38.3, *cab("kenzo", -60, 220), 1.2, -4, "s"),
+    (38.8, olho_k_x, olho_k_y, 4.4, 3, "s"),                                         # CLOSE 3: olhos do Kenzo em brasa
+    (39.5, *cab("kenzo", 0, 60), 2.2, -2, "s"),
+    (39.9, hkx, FLOOR - 520, .6, -3, "s"), (40.9, -200, cy_(.42) - 40, .42, 0, "s"),
+    (41.8, -500, cy_(.4) - 60, .4, 2, "s"),
+    (42.3, *cab("bruno", 40, 140), 1.25, -3, "s"),                                   # expressão do Bruno vendo a lava
+    (42.7, lambda a: punho_w(a)[0] - 150, lambda a: punho_w(a)[1], .8, 4, "s"),
     (43.4, lambda a: punho_w(a)[0] - 200, FLOOR - 450, .62, -2, "s"),
-    (44.5, lambda a: punho_w(a)[0] - 60, lambda a: punho_w(a)[1], 1.1, 5, "s"),
+    (44.5, lambda a: punho_w(a)[0] - 60, lambda a: punho_w(a)[1], .95, 5, "s"),
     (44.9, lambda a: hbx(a) + 300, cy_(.45) - 40, .45, -3, "s"),
     (45.6, -3100, cy_(.5) - 40, .5, 2, "s"), (46.5, -2000, cy_(.42) - 60, .42, 0, "s"),
     (47.2, lambda a: hkx(a) - 300, cy_(.5) - 40, .5, 0, "s"),
-    (48.6, lambda a: head_w("bruno", a)[0] + 60, lambda a: head_w("bruno", a)[1] + 260, 1.0, 3, "h"),
-    (49.6, lambda a: hkx(a) - 250, cy_(.55) - 40, .55, -2, "s"),
-    (50.6, lambda a: head_w("bruno", a)[0] + 100, lambda a: head_w("bruno", a)[1] + 260, 1.2, -3, "s"),
-    (51.6, lambda a: head_w("kenzo", a)[0] - 60, lambda a: head_w("kenzo", a)[1] + 300, 1.1, 2, "s"),
+    (48.6, *cab("bruno", 60, 280), .95, 3, "s"), (49.6, lambda a: hkx(a) - 250, cy_(.55) - 40, .55, -2, "s"),
+    (50.45, *cab("bruno", -40, 40), 2.3, -3, "s"),                                    # CLOSE 4: "Eu me rendo."
+    (51.2, *cab("bruno", -60, 30), 2.6, 2, "s"),
+    (51.7, *cab("kenzo", -60, 300), 1.0, 2, "s"),
     (52.6, lambda a: hkx(a) - 150, lambda a: cy_(.7) - 160, .7, 0, "s"),
-    (54.6, lambda a: hkx(a) - 250, lambda a: cy_(.42) - 500, .42, 0, "s"),
+    (56.6, lambda a: hkx(a) - 250, lambda a: cy_(.42) - 500, .42, 0, "s"),
 ]
 def _v(v, a): return v(a) if callable(v) else v
 EZ = dict(s=eio, h=lambda u: 0.0, o=eout, l=lambda u: u)
@@ -1154,12 +1295,17 @@ def cam_fn(a, t):
     for (t0, x0, y0, z0, r0, e), (t1, x1, y1, z1, r1, _) in zip(CAMK, CAMK[1:]):
         if t0 <= a < t1:
             u = EZ[e](seg(a, t0, t1)); ax, ay = _v(x0, a), _v(y0, a)
-            if e == "h": return ax, ay, z0*(1 + .03*(a - t0)), r0
-            return mix(ax, _v(x1, a), u), mix(ay, _v(y1, a), u), mix(z0, z1, u), mix(r0, r1, u)
-    t0, x0, y0, z0, r0, _ = CAMK[-1]; return _v(x0, a), _v(y0, a), z0, r0
-CAM = FR.Cam(cam_fn, tremores=[(rt(h), 14 + 26*k) for h, _, k, _ in GOLPES] + [(rt(t0), 22) for t0, _ in CHUVA_RAIOS]
+            x, y, z, r = mix(ax, _v(x1, a), u), mix(ay, _v(y1, a), u), mix(z0, z1, u), mix(r0, r1, u)
+            return _deriva(x, y, z, r, a)
+    t0, x0, y0, z0, r0, _ = CAMK[-1]; return _deriva(_v(x0, a), _v(y0, a), z0, r0, a)
+def _deriva(x, y, z, r, a):
+    """câmera nunca parada: travelling lateral lento + respiro de zoom + balanço (menor nos closes)."""
+    q = 1/(1 + max(0, z - 1.5))
+    return (x + (70*math.sin(a*.55) + 60*math.sin(a*.21 + .5))/z*q, y + 30/z*math.sin(a*.41 + 1)*q,
+            z*(1 + .035*math.sin(a*.37 + 2)), r + 1.6*math.sin(a*.29)*q)
+CAM = FR.Cam(cam_fn, tremores=[(rt(h), (14 + 26*k)*esc(h)) for h, _, k, _ in GOLPES] + [(rt(t0), 22) for t0, _ in CHUVA_RAIOS]
              + [(rt(t0), 16) for t0, _, _, _ in LANCAS] + [(rt(t), 12) for _, t in GEISER] + [(rt(21.4), 12), (rt(33.0), 14)],
-             punch=[(rt(h), .08 + .2*k) for h, _, k, _ in GOLPES if k >= .5], mao=6)
+             punch=[(rt(h), (.08 + .2*k)*esc(h)) for h, _, k, _ in GOLPES if k*esc(h) >= .4], mao=6)
 
 # ================================================================== pós (separação de cor, negativo, calor)
 def _desloca(img, s):
@@ -1172,14 +1318,14 @@ def _calor(img, tr, amp):
 def pos_fx(tr):
     ta = TEMPO(tr)
     def f(img):
-        k = max(.9*(17.75 <= ta < 18.35), .8*furacao_k(ta), .8*(24.9 <= ta < 27.6), 1.2*seg(ta, 39.2, 39.8)*(ta < 46.0), .6*(52.6 <= ta))
+        k = max(.9*(18.05 <= ta < 18.6), .5*furia_k(ta), .8*furacao_k(ta), .8*(24.9 <= ta < 27.6), 1.2*seg(ta, 39.2, 39.8)*(ta < 46.0), .6*(52.6 <= ta))
         if k > 0: img = _calor(img, tr, 3.0*k)
         for h, _, forca, _ in GOLPES:
             age = tr - rt(h)
             if 0 <= age < 4/30:
-                img = _desloca(img, int(round(16*forca*NU.ESC*(1 - age*30/4))) + 1)
+                img = _desloca(img, int(round(16*forca*esc(h)*NU.ESC*(1 - age*30/4))))
                 if h in NEGATIVO and int(age*30) in (1, 3): img = 1 - img
-        img = img*(1 - seg(tr, DUR - .6, DUR))
+        img = img*(1 - eio(seg(tr, DUR - 1.8, DUR - .1)))
         return img
     return f
 
@@ -1204,18 +1350,19 @@ def plano(tr):
     if 15.0 <= ta < 16.2:
         p = martelo_w(ta); fx += arcos(p[0], p[1], 140, tr, 5, 6, 1.0) + halo(p[0], p[1], 360, "gRa", .7)
     tela = (chuva(tr, 1 - seg(ta, 52.0, 54.0)) + particulas_tela(CAM, tr, ta)
-            + linhas_horiz(tr, .8*(16.9 < ta < 17.2 or 43.6 < ta < 44.5 or 22.85 < ta < 23.25 or 30.0 < ta < 30.4 or 44.6 < ta < 45.4)))
+            + linhas_horiz(tr, .8*(16.75 < ta < 17.0 or 17.45 < ta < 17.7 or 43.6 < ta < 44.5 or 22.85 < ta < 23.25 or 30.0 < ta < 30.4 or 44.6 < ta < 45.4)))
     tela += primeiro_plano(CAM, tr, ta)
     for h, _, k, _ in GOLPES:
         age = tr - rt(h)
-        if k >= .7 and 0 <= age < .12: tela += linhas_foco(540, 900, tr, 1 - age/.12)
-        if 0 <= age < 1/30: tela += f'<rect width="1080" height="1920" fill="#FFFFFF" opacity="{.35 + .5*(k >= .9):.2f}"/>'
-    if 36.2 <= ta < 36.8: tela += f'<rect width="1080" height="1920" fill="#E8FAFF" opacity="{.9*(1 - seg(ta, 36.2, 36.8)):.2f}"/>'
+        ke = k*esc(h)
+        if ke >= .6 and 0 <= age < .12: tela += linhas_foco(540, 900, tr, 1 - age/.12)
+        if ke >= .45 and 0 <= age < 1/30: tela += f'<rect width="1080" height="1920" fill="#FFFFFF" opacity="{.3 + .5*(ke >= .9):.2f}"/>'
+    if 36.2 <= ta < 36.8: tela += f'<rect width="1080" height="1920" fill="#E8FAFF" opacity="{.55*(1 - seg(ta, 36.2, 36.5)):.2f}"/>'
     if 44.5 <= ta < 45.1: tela += f'<rect width="1080" height="1920" fill="#FFF0D0" opacity="{.9*(1 - seg(ta, 44.5, 45.1)):.2f}"/>'
     lz = FR.luz_tela(CAM, tr, punho_w(ta), "#FF8A30", 600, .1*fogo_k(ta))
     if SUP_B[0] < ta < 37.5: lz += FR.luz_tela(CAM, tr, hb_(ta), "#3AA0FF", 900, .25)
     if furacao_k(ta) > 0: lz += FR.luz_tela(CAM, tr, (furacao_x(ta), FLOOR - 600), "#FF7A20", 1100, .3*furacao_k(ta))
-    mb = 2 if (any(h - .12 < ta < h for h, _, _, _ in GOLPES) or 11.0 < ta < 11.6 or 13.5 < ta < 13.95 or 16.85 < ta < 17.2
+    mb = 2 if (any(h - .12 < ta < h for h, _, _, _ in GOLPES) or 11.0 < ta < 11.6 or 13.5 < ta < 13.95 or 16.75 < ta < 17.0 or 17.45 < ta < 17.7
                or 43.6 < ta < 44.5 or 44.6 < ta < 45.4) else 1
     return dict(fundo=(10, 16, 24), chao=dict(y=9000, cor=(0, 0, 0)), fundo_svg=fundo(CAM, tr, ta), corpos=[(DEFS, corpos)],
                 fx=DEFS + fx, fx_tela=tela + lz, cam=CAM, luz=None, grade="neutro", bloom=.42, vinheta=.38, grao=.025, pes_y=[],
@@ -1238,7 +1385,7 @@ LEG = FR.LegSobe([(OFF + rt(.3), OFF + rt(1.55), "Um roubou o fogo do *vulcão*.
                   (OFF + rt(19.2), OFF + rt(20.6), "Furacão de *Fogo*!"),
                   (OFF + rt(31.6), OFF + rt(33.2), "Fúria do *Trovão*!"),
                   (OFF + rt(39.4), OFF + rt(41.0), "Punho do *Vulcão*!"),
-                  (OFF + rt(50.7), OFF + rt(51.9), "…Eu me *rendo*."),
+                  (OFF + rt(50.75), OFF + rt(52.2), "Eu me *rendo*."),
                   (OFF + rt(52.7), OFF + DUR - .7, "Vencedor: *Kenzo*")])
 FILME = R.Filme([(OFF, gancho), (DUR, plano)], legendas=LEG)
 
@@ -1341,7 +1488,13 @@ def som(saida):
     M.add(r_(44.5), soco(1.4, 2.0, 4), 1.2, largura=.6, chave=True); M.add(r_(44.5), bum(3.0, 1.8, 52), 1.3, largura=1, rev=.5, chave=True)
     M.add(r_(44.5), sopro(2.0, 1.4, 11), 1.0, largura=1, rev=.4); M.add(r_(45.5), clang(.6), .6, pan=-.6, rev=.4)
     M.add(r_(44.5) + .9, silencio_tinido(2.4, 1.3), 1.0)
-    # fim
+    # fim: "Eu... me rendo." (voz sintética local espeak-ng + MBROLA br3, mais grave e cansada)
+    import subprocess
+    vz = os.path.join(os.path.dirname(A_), "audio", "voz", "eu_me_rendo.wav")
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", vz, "-f", "f32le", "-ac", "1", "-ar", "44100", "-"], capture_output=True, check=True).stdout
+    v = np.frombuffer(raw, np.float32).copy(); v = np.interp(np.arange(0, len(v) - 1, .9), np.arange(len(v)), v).astype(np.float32)
+    v = v/(np.abs(v).max() + 1e-6)*.8
+    M.add(r_(50.75), v, 1.25, pan=-.25, largura=.1, rev=.22)
     M.add(r_(50.3), sopro(.8, .6, 12), .6, pan=.2); M.add(r_(51.5), click(.6), .4, pan=-.3)
     M.add(r_(52.6), sopro(1.4, 1.0, 13), .9, largura=1, rev=.4)
     # música
