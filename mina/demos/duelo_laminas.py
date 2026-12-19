@@ -755,7 +755,7 @@ FILME = R.Filme([(DUR, plano)], legendas=LEG)
 
 # ================================================================== som
 def som(saida):
-    from motor.som import Mix, whoosh, pad, ruido, pb, gravar, SR, boom, vento, corda, tom, sino
+    from motor.som import Mix, whoosh_c as whoosh, pad, ruido, pb, gravar, SR, boom, vento, corda, tom, sino, claro
     rng = np.random.default_rng(4)
     def env(n, a, d): t = np.arange(n)/SR; return np.minimum(1, t/a)*np.exp(-t/d)
     def agudo(x, w=6): return x - pb(x, w)
@@ -787,7 +787,7 @@ def som(saida):
     sil0, sil1 = rt(16.2), rt(16.58)       # corte de som antes da passagem
     v = vento(DUR, .3); tt = np.arange(len(v))/SR
     gate = 1 - .85*((tt > sil0) & (tt < sil1))
-    M.add(0, v*gate, .45)
+    M.add(0, v*gate, .22)
     # A: bainha
     M.add(rt(.1), raspa(.95), .9); M.add(rt(1.05), shing(1.4), 1.0)
     M.add(rt(1.5), whoosh(.3), .5); M.add(rt(1.62), whoosh(.3), .5)
@@ -834,7 +834,7 @@ def som(saida):
         M.add(t_, taiko(1.2), .6, "mus"); t_ += b
     M.add(rt(17.4), pad([110, 164.8, 220], DUR - rt(17.4), .5), .4, "mus")
     M.add(rt(18.6), sino(659.3, 2.5), .3, "mus"); M.add(rt(18.75), sino(987.8, 2.5), .2, "mus")
-    gravar(saida, M.final())
+    gravar(saida, claro(M.final()))
 
 if __name__ == "__main__":
     if sys.argv[1] == "still": FILME.still(float(sys.argv[2]), sys.argv[3])

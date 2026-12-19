@@ -22,6 +22,8 @@ Responda sempre em português.
 - Guia visual: `projeto/zona_segura_9x16.png`.
 
 ## Regras fixas
-- Câmera fluida. No máximo 1 ou 2 zooms de impacto e nunca logo na abertura.
+- Câmera fluida. Zooms de impacto nunca logo na abertura.
+  - Histórias calmas: no máximo 1 ou 2 zooms de impacto.
+  - Ação e luta (estilo traço grosso): zooms liberados, quantos servirem ao ritmo dos golpes.
 - Não usar a história "A Guardiã".
 - Não modifique os repositórios originais. Não presuma que todos os projetos são compatíveis entre si. Não instale serviços pagos nem faça compras. Não execute comandos destrutivos.

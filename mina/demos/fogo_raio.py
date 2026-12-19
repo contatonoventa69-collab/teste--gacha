@@ -1,0 +1,948 @@
+"""FOGO × RAIO — curta de ação ~24 s, 9:16, traço grosso. Kenzo: manoplas de fogo. Bruno: martelo de raios.
+
+Planos (tempo da animação):
+  A  0.0  macro: a manopla fecha o punho, as runas acendem e o fogo explode.
+  B  1.6  macro: o martelo no chão, arcos elétricos; um raio do céu cai nele.
+  C  3.0  plano geral sob a tempestade (grua descendo), os dois se encaram.
+  D  4.6  investida: 3 socos de fogo no cabo do martelo; o martelo varre e Kenzo desliza para trás.
+  E  7.0  martelo no chão: um raio corre pelo solo; Kenzo salta e lança 2 bolas de fogo; Bruno rebate as duas.
+  F  9.2  carga: closes alternados, punhos crescendo em chamas, raio do céu no martelo.
+  G 11.0  choque de raios: fogo contra raio no meio, a bola de energia empurra para lá e para cá, pedras flutuam.
+  H 14.0  explosão branca; na fumaça, a manopla absorve o raio e fica roxa.
+  I 15.2  soco roxo: o martelo voa, Bruno é arremessado contra uma coluna, que desaba.
+  J 17.0  silêncio. Kenzo respira… o martelo cravado no chão começa a tremer.
+  K 19.0  o martelo voa de volta para a mão de Bruno; raio do céu; os dois avançam de novo. Corte.
+Uso: python demos/fogo_raio.py saida.mp4 | still T saida.png | som saida.wav
+"""
+import sys, os, math, random
+A_ = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(A_))
+import numpy as np
+from motor.nucleo import W, H, clamp, eout, eio, seg
+from motor import render as R, traco as TR, rig2d as RG, fx as FX, coreo as CO, legenda as LG
+
+TINTA = TR.TINTA
+FLOOR, K = 1400, 2.0
+def mix(a, b, u): return a + (b - a)*u
+def ein(u): u = clamp(u); return u*u*u
+def eo4(u): u = clamp(u); return 1 - (1 - u)**4
+def eback(u): u = clamp(u); c = 1.9; return 1 + (c + 1)*(u - 1)**3 + c*(u - 1)**2
+
+# ================================================================== tempo
+TEMPO = CO.Tempo(congelas=[(5.12, 2), (5.36, 2), (5.62, 3), (6.15, 4), (7.35, 3), (8.15, 2), (8.40, 2), (10.0, 3),
+                           (14.0, 4), (15.6, 6), (16.1, 3), (19.5, 3)],
+                 lentos=[(15.40, 15.60, .3)], fim=40)
+rt = TEMPO.real
+END_A = 21.9
+DUR = round(rt(END_A), 3)
+
+# ================================================================== coreografia
+CAMPOS = ("hx", "sink", "bend", "nod", "ga", "gr", "sa", "fa", "fr", "jy", "f0", "f1", "f0y", "f1y")
+EAS = dict(s=eio, o=eo4, i=ein, b=eback, l=lambda u: clamp(u), r=lambda u: clamp(u), h=lambda u: float(u >= 1))
+def chaves(lista, base):
+    out, cur = [], dict(base)
+    for t, e, kw in lista:
+        if "hx" in kw and "f0" not in kw: kw = dict(kw, f0=None, f1=None)
+        cur = dict(cur, **kw); out.append((t, e, dict(cur)))
+    return out
+GK = dict(ga=70, gr=48, fa=55, fr=38)                         # guarda de boxe
+GB = dict(ga=60, gr=45, sa=150)                               # martelo em guarda
+BASE = dict(hx=-400, sink=8, bend=6, nod=0, ga=60, gr=45, sa=150, fa=None, fr=None, jy=0, f0=None, f1=None, f0y=0, f1y=0)
+
+KZ = chaves([
+    (0.0, "h", dict(hx=-430, sink=14, bend=8, **GK)), (3.0, "h", {}),
+    (4.30, "o", dict(sink=20, bend=12, ga=80, gr=55, fa=70, fr=45)),
+    (4.60, "s", dict(sink=12, bend=18, ga=40, gr=40, fa=30, fr=35)),
+    (5.00, "r", dict(hx=-150, bend=24)),
+    (5.12, "o", dict(hx=-138, sink=20, bend=16, ga=92, gr=72, fa=40, fr=30, f0=-210, f1=-80)),
+    (5.36, "o", dict(hx=-132, ga=45, gr=35, fa=94, fr=72, f0=-205, f1=-78)),
+    (5.62, "o", dict(hx=-128, sink=26, bend=6, nod=-10, ga=150, gr=70, fa=45, fr=35, f0=-200, f1=-75)),
+    (5.95, "s", dict(hx=-145, sink=14, bend=8, nod=0, **GK)),
+    (6.15, "o", dict(hx=-150, sink=24, bend=10, ga=100, gr=42, fa=105, fr=42)),
+    (6.75, "o", dict(hx=-560, sink=30, bend=14, f0=-640, f1=-500)),
+    (7.10, "s", dict(hx=-540, sink=12, bend=6, **GK)),
+    (7.50, "o", dict(sink=30, bend=14)),
+    (7.62, "o", dict(jy=120, sink=0, bend=4, f0y=-30, f1y=-12)),
+    (7.90, "o", dict(jy=330, ga=120, gr=72, fa=40, fr=35, nod=10)),
+    (8.10, "o", dict(jy=340, ga=40, gr=35, fa=120, fr=72)),
+    (8.55, "i", dict(hx=-500, jy=0, sink=34, bend=18, nod=0, f0y=0, f1y=0, **GK)),
+    (8.90, "s", dict(sink=14, bend=6)),
+    (9.40, "s", dict(sink=32, bend=14, ga=320, gr=42, fa=320, fr=40)),
+    (10.80, "s", dict(sink=36, bend=18)),
+    (11.00, "o", dict(sink=26, bend=10, ga=92, gr=70, fa=92, fr=66, f0=-600, f1=-450)),
+    (12.00, "s", dict(hx=-480, sink=28, bend=16, f0=-590, f1=-440)),
+    (12.60, "s", dict(hx=-530, sink=30, bend=4, f0=-640, f1=-490)),
+    (13.40, "s", dict(hx=-500, sink=30, bend=14, f0=-610, f1=-460)),
+    (14.00, "o", dict(hx=-620, sink=20, bend=-10, ga=150, gr=50, fa=160, fr=50, f0=-700, f1=-570)),
+    (14.60, "s", dict(hx=-600, sink=16, bend=6, **GK)),
+    (15.20, "h", dict(hx=-600, sink=20, bend=20, ga=330, gr=45, fa=60, fr=40)),
+    (15.45, "r", dict(hx=-190, bend=26)),
+    (15.60, "o", dict(hx=-150, sink=24, bend=14, ga=93, gr=72, fa=40, fr=30, f0=-230, f1=-90)),
+    (16.30, "s", dict(sink=18, bend=8, f0=-230, f1=-90)),
+    (17.00, "s", dict(hx=-160, sink=10, bend=2, nod=6, ga=25, gr=55, fa=20, fr=50)),
+    (18.40, "s", dict(nod=0, bend=-2)),
+    (19.10, "o", dict(nod=-6, bend=-8, sink=14, **GK)),
+    (20.50, "o", dict(sink=26, bend=14, ga=80, gr=55, fa=70, fr=45)),
+    (20.95, "h", {}), (21.50, "r", dict(hx=150, bend=24)),
+], BASE)
+BR = chaves([
+    (0.0, "h", dict(hx=-430, sink=10, bend=2, ga=150, gr=40, sa=205)), (3.0, "h", {}),
+    (4.10, "s", dict(ga=92, gr=66, sa=95, bend=6)),
+    (4.50, "s", dict(**GB)),
+    (5.00, "s", dict(hx=-170, sink=14, ga=80, gr=48, sa=175)),
+    (5.12, "o", dict(hx=-178, bend=-4)), (5.36, "o", dict(hx=-186, bend=-6)), (5.62, "o", dict(hx=-196, bend=-10, nod=-8)),
+    (5.92, "o", dict(hx=-180, sink=12, bend=-4, nod=0, ga=300, gr=45, sa=262)),
+    (6.15, "o", dict(hx=-140, sink=24, bend=18, ga=100, gr=66, sa=95, f0=-210, f1=-80)),
+    (6.70, "s", dict(hx=-170, sink=10, bend=4, **GB)),
+    (7.05, "o", dict(sink=4, bend=-6, ga=178, gr=60, sa=185, jy=60)),
+    (7.35, "i", dict(jy=0, sink=32, bend=34, ga=60, gr=66, sa=28, f0=-240, f1=-100)),
+    (7.80, "s", dict(sink=14, bend=8, **GB)),
+    (8.00, "o", dict(ga=300, gr=45, sa=262)),
+    (8.15, "o", dict(sink=22, bend=16, ga=110, gr=66, sa=110)),
+    (8.40, "o", dict(sink=18, bend=-4, ga=160, gr=66, sa=175)),
+    (8.80, "s", dict(hx=-450, sink=10, bend=2, **GB)),
+    (9.60, "s", dict(ga=178, gr=70, sa=180, sink=16, bend=-6, nod=-14)),
+    (10.80, "s", dict(sink=22)),
+    (11.00, "o", dict(ga=92, gr=66, sa=92, sink=26, bend=12, nod=0, f0=-560, f1=-410)),
+    (12.00, "s", dict(hx=-520, sink=28, bend=4, f0=-610, f1=-460)),
+    (12.60, "s", dict(hx=-470, sink=30, bend=16, f0=-570, f1=-420)),
+    (13.40, "s", dict(hx=-500, sink=30, bend=12, f0=-600, f1=-450)),
+    (14.00, "o", dict(hx=-620, sink=20, bend=-12, ga=150, gr=50, sa=200, f0=-700, f1=-570)),
+    (14.60, "s", dict(hx=-200, **GB)),
+    (15.30, "s", dict(hx=-180, sink=14, ga=80, gr=48, sa=175)),
+    (15.60, "h", {}),
+    (15.62, "o", dict(hx=-260, jy=60, bend=-30, nod=-20, ga=200, gr=60, fa=None)),
+    (16.10, "l", dict(hx=-830, jy=40, bend=-40)),
+    (16.20, "o", dict(hx=-850, jy=0, sink=40, bend=10, nod=10)),
+    (19.30, "h", {}),
+    (19.60, "o", dict(sink=12, bend=-4, nod=-6, ga=170, gr=66, sa=180)),
+    (20.30, "s", dict(sink=16, bend=8, nod=0, **GB)),
+    (20.95, "h", {}), (21.50, "r", dict(hx=-450, bend=24)),
+], BASE)
+EXPR = {"kenzo": [(0, "determinado"), (4.3, "grito"), (4.7, "furioso"), (6.2, "dor"), (6.8, "irritado"), (7.5, "grito"),
+                  (8.6, "determinado"), (9.4, "furioso"), (11.0, "grito"), (14.0, "choque"), (14.6, "determinado"),
+                  (15.4, "grito"), (16.4, "determinado"), (17.2, "cansada"), (18.2, "sorrindo"), (19.1, "choque"),
+                  (20.3, "feliz"), (20.6, "grito")],
+        "bruno": [(0, "serio"), (4.1, "sorrindo"), (4.6, "determinado"), (5.1, "irritado"), (6.1, "grito"), (6.6, "sorrindo"),
+                  (7.0, "grito"), (7.8, "determinado"), (9.6, "grito"), (11.0, "furioso"), (14.0, "choque"),
+                  (15.0, "determinado"), (15.6, "dor"), (16.3, "nocaute"), (19.4, "furioso"), (19.8, "feliz"), (20.6, "grito")]}
+def expr(kind, ta):
+    e = "neutro"
+    for t, x in EXPR[kind]:
+        if ta >= t: e = x
+    return e
+
+def chave_em(KS, t):
+    if t <= KS[0][0]: return dict(KS[0][2]), None
+    for (ta, _, a), (tb, e, b) in zip(KS, KS[1:]):
+        if t < tb:
+            u = (t - ta)/(tb - ta); w = EAS[e](u); out = {}
+            for c in CAMPOS:
+                va, vb = a[c], b[c]
+                out[c] = (vb if u > .5 else va) if (va is None or vb is None) else mix(va, vb, w)
+            return out, ((a["hx"]) if e == "r" else None)
+    return dict(KS[-1][2]), None
+
+FACE = {"kenzo": 1, "bruno": -1}
+_CP = {}
+def pose(kind, ta):
+    key = (kind, round(ta, 5))
+    if key in _CP: return _CP[key]
+    KS = KZ if kind == "kenzo" else BR
+    v, corre = chave_em(KS, ta)
+    fase = 0.0 if kind == "kenzo" else 1.3
+    v["sink"] += 1.8*math.sin(2.4*ta + fase)
+    vp, _ = chave_em(KS, ta - .05); vel = (v["hx"] - vp["hx"])/.05
+    hx, jy = v["hx"], v["jy"]
+    if corre is not None:
+        ph = (hx - corre)/76*math.pi
+        feet = [(hx - 38*math.cos(ph), -max(0, math.sin(ph))*32, -18*max(0, math.sin(ph))),
+                (hx - 38*math.cos(ph + math.pi), -max(0, math.sin(ph + math.pi))*32, -18*max(0, math.sin(ph + math.pi)))]
+        v["sink"] += 6*abs(math.sin(ph))
+    else:
+        f0 = v["f0"] if v["f0"] is not None else hx - 38
+        f1 = v["f1"] if v["f1"] is not None else hx + 34
+        feet = [(f0, v["f0y"], -20 if v["f0y"] < -3 else 0), (f1, v["f1y"], -20 if v["f1y"] < -3 else 0)]
+    h = RG.altura(hx, feet, 121.45 - v["sink"])
+    hip = (hx, -h)
+    nod = v["nod"] - clamp(vel/900, -1, 1)*10
+    sh = RG.to(hip, RG.TORSO - 6, 180 - v["bend"]); shf = (sh[0] - 3, sh[1] + 2)
+    grip = RG.to(sh, v["gr"], v["ga"])
+    far = RG.to(shf, v["fr"], v["fa"]) if v["fa"] is not None else RG.to(grip, 16, v["sa"] + 180)
+    p = RG.montar(hip, v["bend"], nod, feet, None, None, mao_near=grip, mao_far=far)
+    if jy:
+        def up(q): return (q[0], q[1] - jy)
+        p = dict(p, hip=up(p["hip"]), neck=up(p["neck"]), head=up(p["head"]), feet=[(x, y - jy, a) for x, y, a in p["feet"]],
+                 knees=[up(q) for q in p["knees"]], near=[up(q) for q in p["near"]], far=[up(q) for q in p["far"]])
+    p["sa"] = v["sa"]; p["grip"] = p["near"][2]; p["fist2"] = p["far"][2]; p["mola"] = clamp(vel/40, -20, 20); p["jy"] = jy
+    _CP[key] = p
+    return p
+def mundo(kind, q): return (FACE[kind]*K*q[0], FLOOR + K*q[1])
+def hip_w(kind, ta): return mundo(kind, pose(kind, ta)["hip"])
+def head_w(kind, ta): return mundo(kind, pose(kind, ta)["head"])
+def punho_w(ta, qual=0):
+    p = pose("kenzo", ta); return mundo("kenzo", p["grip"] if qual == 0 else p["fist2"])
+def martelo_cab(p): return RG.to(p["grip"], 60, p["sa"])
+def martelo_w(ta): return mundo("bruno", martelo_cab(pose("bruno", ta)))
+
+# ================================================================== efeitos (mundo e tela, px)
+DEFS = ('<defs>'
+        '<radialGradient id="gFo"><stop offset="0" stop-color="#FFF6C8"/><stop offset=".35" stop-color="#FFB040" stop-opacity=".8"/><stop offset="1" stop-color="#FF4A10" stop-opacity="0"/></radialGradient>'
+        '<radialGradient id="gRa"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".3" stop-color="#9FF0FF" stop-opacity=".8"/><stop offset="1" stop-color="#2A7CFF" stop-opacity="0"/></radialGradient>'
+        '<radialGradient id="gRo"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".35" stop-color="#D59BFF" stop-opacity=".85"/><stop offset="1" stop-color="#7A2CFF" stop-opacity="0"/></radialGradient>'
+        '<radialGradient id="gFu"><stop offset="0" stop-color="#8A8A94" stop-opacity=".9"/><stop offset="1" stop-color="#3A3A44" stop-opacity="0"/></radialGradient>'
+        '<filter id="branco"><feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/></filter>'
+        '</defs>')
+PAL = {"fogo": ("#FF4A10", "#FF9A20", "#FFD050", "#FFF6D0"), "roxo": ("#6A1CFF", "#A050FF", "#E0A8FF", "#FFFFFF"),
+       "raio": ("#1E6CFF", "#5AD2FF", "#BFF6FF", "#FFFFFF")}
+
+def chama(x, y, r, t, seed=0, pal="fogo", alto=1.25):
+    """chama viva: 4 camadas de contorno ondulado, língua para cima."""
+    if r <= 1: return ""
+    o = ""; cores = PAL[pal]
+    for L, (cor, k) in enumerate(zip(cores, (1.0, .78, .56, .32))):
+        pts = []
+        for i in range(28):
+            th = i/28*2*math.pi
+            rr = r*k*(1 + .22*math.sin(3*th + 9*t + seed) + .14*math.sin(5*th - 13*t + seed*2) + .08*math.sin(11*th + 21*t))
+            up = max(0.0, -math.sin(th))
+            px = x + math.cos(th)*rr + math.sin(7*t + th*3 + seed)*r*.08*up
+            py = y + math.sin(th)*rr*.85 - r*k*alto*up**2*(.7 + .3*math.sin(8*t + th*4 + seed))
+            pts.append(f"{px:.0f},{py:.0f}")
+        o += f'<polygon points="{" ".join(pts)}" fill="{cor}" opacity="{(.75, .85, .95, 1)[L]}"/>'
+    return o
+
+def halo(x, y, r, grad="gFo", op=1.0):
+    return f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r:.0f}" fill="url(#{grad})" opacity="{op:.2f}"/>'
+
+def brasas_em(x, y, t, n=10, seed=1, raio=120, pal="fogo"):
+    r = random.Random(seed); o = ""
+    for i in range(n):
+        ph = (t*r.uniform(.8, 1.6) + r.random()) % 1
+        px = x + r.uniform(-raio, raio)*.6 + math.sin(t*3 + i)*20; py = y - ph*raio*2.2
+        o += f'<circle cx="{px:.0f}" cy="{py:.0f}" r="{r.uniform(3, 7)*(1 - ph):.1f}" fill="{PAL[pal][2]}" opacity="{1 - ph:.2f}"/>'
+    return o
+
+def raio_pts(p0, p1, seed, jit=.22, nivel=5):
+    r = random.Random(seed); pts = [p0, p1]
+    for lv in range(nivel):
+        novo = [pts[0]]
+        for a, b in zip(pts, pts[1:]):
+            dx, dy = b[0] - a[0], b[1] - a[1]; L = math.hypot(dx, dy) or 1
+            off = r.uniform(-1, 1)*L*jit
+            novo += [((a[0] + b[0])/2 - dy/L*off, (a[1] + b[1])/2 + dx/L*off), b]
+        pts = novo
+    return pts
+
+def raio(p0, p1, seed, w=1.0, ramos=3, pal="raio", jit=.22):
+    pts = raio_pts(p0, p1, seed, jit)
+    r = random.Random(seed + 99); linhas = [pts]
+    for k in range(ramos):
+        i = r.randint(2, len(pts) - 3); a = pts[i]; L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])*r.uniform(.15, .35)
+        ang = math.atan2(p1[1] - p0[1], p1[0] - p0[0]) + r.choice((-1, 1))*r.uniform(.4, .9)
+        linhas.append(raio_pts(a, (a[0] + math.cos(ang)*L, a[1] + math.sin(ang)*L), seed + k*7, jit, 4))
+    c = PAL[pal]; o = ""
+    for j, ln in enumerate(linhas):
+        d = "M" + " L".join(f"{x:.0f} {y:.0f}" for x, y in ln); k = w*(1 if j == 0 else .5)
+        o += (f'<path d="{d}" fill="none" stroke="{c[0]}" stroke-width="{38*k:.0f}" opacity=".18" stroke-linejoin="round" stroke-linecap="round"/>'
+              f'<path d="{d}" fill="none" stroke="{c[1]}" stroke-width="{15*k:.0f}" opacity=".7" stroke-linejoin="round" stroke-linecap="round"/>'
+              f'<path d="{d}" fill="none" stroke="#FFFFFF" stroke-width="{5*k:.1f}" stroke-linejoin="round" stroke-linecap="round"/>')
+    return o
+
+def arcos(x, y, raio_, t, n=3, seed=0, w=.5, pal="raio"):
+    o = ""; q = int(t*30)
+    for i in range(n):
+        r = random.Random(q*31 + i + seed); a0 = r.uniform(0, 6.28); a1 = a0 + r.uniform(.8, 2.2)
+        p0 = (x + math.cos(a0)*raio_, y + math.sin(a0)*raio_); p1 = (x + math.cos(a1)*raio_*r.uniform(.8, 1.5), y + math.sin(a1)*raio_*r.uniform(.8, 1.5))
+        o += raio(p0, p1, q*7 + i + seed, w, 0, pal, .3)
+    return o
+
+def fumaca(x, y, age, n=10, s=1.0, seed=3, dur=1.6, cor="#55535E"):
+    if not 0 <= age < dur: return ""
+    r = random.Random(seed); o = ""; u = age/dur
+    for i in range(n):
+        a = r.uniform(0, 6.28); v = r.uniform(60, 220)*s
+        px = x + math.cos(a)*v*eout(u)*1.6; py = y + math.sin(a)*v*eout(u)*.8 - 160*s*u
+        rr = (40 + 120*eout(u))*s*r.uniform(.7, 1.3)
+        o += f'<circle cx="{px:.0f}" cy="{py:.0f}" r="{rr:.0f}" fill="{cor}" opacity="{.7*(1 - u):.2f}"/>'
+    return o
+
+def explosao(p, age, s=1.0, pal="fogo", seed=1):
+    if not 0 <= age < 1.6: return ""
+    o = fumaca(p[0], p[1], age - .1, 12, s, seed, 1.5)
+    u = clamp(age/.5)
+    if age < .5:
+        o += halo(p[0], p[1], 420*s*eout(u), "gFo" if pal == "fogo" else ("gRa" if pal == "raio" else "gRo"), 1 - u)
+        o += chama(p[0], p[1], (60 + 200*eout(u))*s*(1 - .6*u), age*3, seed, pal, .8)
+    if age < .12: o += f'<circle cx="{p[0]:.0f}" cy="{p[1]:.0f}" r="{120*s:.0f}" fill="#FFFFFF"/>'
+    o += FX.faiscas(p[0], p[1], age, n=24, seed=seed, cor=PAL[pal][2], vel=1300*s, g=1500, dur=.6)
+    if age < .45:
+        uu = eout(age/.45); o += f'<circle cx="{p[0]:.0f}" cy="{p[1]:.0f}" r="{40 + 520*s*uu:.0f}" fill="none" stroke="#FFFFFF" stroke-width="{22*(1 - uu):.1f}" opacity="{1 - uu:.2f}"/>'
+    return o
+
+def estrela(p, age, s=1.0, dur=.22, cor="#FFFFFF"):
+    if not 0 <= age < dur: return ""
+    u = age/dur; r = (120 + 380*u)*s; o = ""
+    for i in range(4):
+        a = i*math.pi/2 + .3
+        o += (f'<polygon points="{p[0]:.0f},{p[1]:.0f} {p[0] + math.cos(a + .08)*r*.12:.0f},{p[1] + math.sin(a + .08)*r*.12:.0f} '
+              f'{p[0] + math.cos(a)*r:.0f},{p[1] + math.sin(a)*r:.0f} {p[0] + math.cos(a - .08)*r*.12:.0f},{p[1] + math.sin(a - .08)*r*.12:.0f}" fill="{cor}" opacity="{1 - u:.2f}"/>')
+    return o + f'<circle cx="{p[0]:.0f}" cy="{p[1]:.0f}" r="{60*s*(1 - u):.0f}" fill="#FFF"/>'
+
+def linhas_foco(cx, cy, tr, k, cor="#FFFFFF"): return FX.linhas_velocidade(cx, cy, tr, k=k*.55, cor=cor, n=40, r0=520)
+def linhas_horiz(tr, k, cor="#FFFFFF"):
+    if k <= 0: return ""
+    r = random.Random(int(tr*30)); o = ""
+    for i in range(26):
+        y = r.uniform(80, 1840); L = r.uniform(300, 900); x = r.uniform(-200, 1280)
+        o += f'<rect x="{x:.0f}" y="{y:.0f}" width="{L:.0f}" height="{r.uniform(3, 10):.0f}" fill="{cor}" opacity="{.5*k:.2f}"/>'
+    return o
+def chuva(tr, k=1.0):
+    r = random.Random(5); o = ""
+    for i in range(80):
+        x0, y0, v = r.uniform(-300, 1400), r.uniform(0, 2100), r.uniform(1800, 2600)
+        y = (y0 + v*tr) % 2100 - 100; x = x0 - .25*(y + 100)
+        o += f'<line x1="{x:.0f}" y1="{y:.0f}" x2="{x - 14:.0f}" y2="{y + 56:.0f}" stroke="#BFD8F0" stroke-width="3" opacity="{.28*k:.2f}"/>'
+    return o
+
+# ================================================================== câmera
+class Cam:
+    def __init__(self, fn, tremores=(), punch=(), mao=5.0):
+        self.fn, self.tr, self.punch, self.mao = fn, list(tremores), list(punch), mao
+    def estado(self, t):
+        cx, cy, z, rol = self.fn(TEMPO(t), t)
+        for t0, a in self.punch:
+            if t >= t0: z *= 1 + a*math.exp(-(t - t0)*5.5)*min(1, (t - t0)*40)
+        m = self.mao/z
+        cx += m*(math.sin(1.3*t) + .5*math.sin(3.1*t + 1)); cy += m*(math.sin(1.7*t + 2) + .5*math.sin(2.6*t))
+        rol += .05*self.mao*math.sin(.9*t)
+        for t0, f in self.tr:
+            if t0 <= t < t0 + .5:
+                a = f*math.exp(-8*(t - t0)); cx += a*math.sin(97*t); cy += a*math.cos(71*t); rol += a*.03*math.sin(53*t)
+        return cx, cy, z, rol
+    def __call__(self, t): return self.estado(t)[:3]
+    def g(self, t, corpo, prof=1.0):
+        cx, cy, z, rol = self.estado(t)
+        return f'<g transform="translate({W/2},{H/2}) rotate({rol:.2f}) scale({z:.4f}) translate({-cx:.2f},{-cy:.2f})">{corpo}</g>'
+    def paral(self, t, corpo, d):
+        cx, cy, z, rol = self.estado(t)
+        zd = 1 + (z - 1)*d; cxd = W/2 + (cx - W/2)*d; cyd = H/2 + (cy - H/2)*d
+        inv = f'translate({cx:.2f},{cy:.2f}) scale({1/z:.5f}) rotate({-rol:.2f}) translate({-W/2},{-H/2})'
+        fw = f'translate({W/2},{H/2}) rotate({rol:.2f}) scale({zd:.4f}) translate({-cxd:.2f},{-cyd:.2f})'
+        return f'<g transform="{inv}"><g transform="{fw}">{corpo}</g></g>'
+    def tela(self, t, p):
+        cx, cy, z, rol = self.estado(t); a = math.radians(rol)
+        dx, dy = (p[0] - cx)*z, (p[1] - cy)*z
+        return (W/2 + dx*math.cos(a) - dy*math.sin(a), H/2 + dx*math.sin(a) + dy*math.cos(a))
+def cy_chao(z, tela=1080): return FLOOR - (tela - H/2)/z
+
+# ================================================================== cenário: tempestade, ruínas
+def _nuvens(seed, y0, cor, cor2, n=14):
+    r = random.Random(seed); o = ""
+    for i in range(n):
+        x = r.uniform(-2500, 3500); y = y0 + r.uniform(-300, 200); w = r.uniform(500, 1100)
+        o += f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{w:.0f}" ry="{w*.32:.0f}" fill="{cor}"/><ellipse cx="{x - w*.15:.0f}" cy="{y - w*.12:.0f}" rx="{w*.6:.0f}" ry="{w*.2:.0f}" fill="{cor2}"/>'
+    return o
+NUV1 = _nuvens(3, -600, "#1A2836", "#24384A")
+NUV2 = _nuvens(7, 100, "#14202C", "#1D2E3E", 10)
+def _serra(base, alt, passo, cor, seed, x0=-4000, x1=5000):
+    r = random.Random(seed); pts = [(x0, base + 3000), (x0, base)]; x = x0
+    while x < x1:
+        x += passo*(.5 + r.random()*.8); pts.append((x, base - alt*(.4 + r.random()*.6)))
+        x += passo*(.4 + r.random()*.5); pts.append((x, base - alt*(.05 + r.random()*.3)))
+    pts.append((x1, base + 3000))
+    return f'<polygon points="{" ".join(f"{a:.0f},{b:.0f}" for a, b in pts)}" fill="{cor}"/>'
+SERRA = _serra(1150, 450, 260, "#18242E", 4)
+def _ruinas(base, cor, seed):
+    r = random.Random(seed); o = ""
+    for i in range(9):
+        x = -3000 + i*720 + r.uniform(-120, 120); h = r.uniform(250, 600); w = r.uniform(80, 130)
+        o += f'<rect x="{x:.0f}" y="{base - h:.0f}" width="{w:.0f}" height="{h + 600:.0f}" fill="{cor}"/>'
+        o += f'<rect x="{x - 18:.0f}" y="{base - h - 30:.0f}" width="{w + 36:.0f}" height="34" fill="{cor}"/>'
+        if i % 3 == 0: o += f'<rect x="{x:.0f}" y="{base - h - 120:.0f}" width="{w*2.6:.0f}" height="40" fill="{cor}" transform="rotate(-8 {x:.0f} {base - h:.0f})"/>'
+    return o
+RUINAS = _ruinas(1320, "#111A22", 6)
+def _chao():
+    r = random.Random(2); o = f'<rect x="-6000" y="{FLOOR}" width="12000" height="4000" fill="#28303A"/>'
+    o += f'<rect x="-6000" y="{FLOOR}" width="12000" height="14" fill="#56626E"/>'
+    for i in range(60):
+        x = r.uniform(-4000, 4000); y = FLOOR + r.uniform(40, 900); L = r.uniform(60, 260)
+        o += f'<path d="M{x:.0f} {y:.0f} l{L:.0f} {r.uniform(-8, 8):.0f}" stroke="#1D242C" stroke-width="{r.uniform(5, 10):.0f}" stroke-linecap="round"/>'
+    for i in range(14):   # poças que refletem os clarões
+        x = r.uniform(-3000, 3000); y = FLOOR + r.uniform(60, 500)
+        o += f'<ellipse cx="{x:.0f}" cy="{y:.0f}" rx="{r.uniform(80, 200):.0f}" ry="{r.uniform(10, 22):.0f}" fill="#3A4A5A" opacity=".7"/>'
+    return o
+CHAO = _chao()
+COLUNA_X = 1720
+def coluna(ta):
+    """coluna de pedra onde Bruno bate; desaba depois de 16.1."""
+    x, w, h = COLUNA_X, 170, 900
+    pedra = "#4A525C"
+    if ta < 16.1:
+        o = f'<rect x="{x:.0f}" y="{FLOOR - h:.0f}" width="{w}" height="{h}" fill="{pedra}" stroke="{TINTA}" stroke-width="10"/>'
+        o += f'<rect x="{x - 26:.0f}" y="{FLOOR - h - 50:.0f}" width="{w + 52}" height="56" fill="{pedra}" stroke="{TINTA}" stroke-width="10"/>'
+        for i in range(4): o += f'<line x1="{x + 30 + i*35:.0f}" y1="{FLOOR - h + 40:.0f}" x2="{x + 30 + i*35:.0f}" y2="{FLOOR - 20:.0f}" stroke="#3A4048" stroke-width="6"/>'
+        return o
+    d = ta - 16.1; o = ""
+    o += f'<rect x="{x:.0f}" y="{FLOOR - 300:.0f}" width="{w}" height="300" fill="{pedra}" stroke="{TINTA}" stroke-width="10"/>'
+    r = random.Random(4)
+    for i in range(7):   # blocos caindo
+        bx = x + r.uniform(-60, 200) + r.uniform(60, 260)*min(d, 1); by0 = FLOOR - 400 - i*100
+        by = min(FLOOR - 40, by0 + 1600*d*d*r.uniform(.8, 1.2)); ang = r.uniform(-1, 1)*300*min(d, .8)
+        s = r.uniform(70, 130)
+        o += f'<rect x="{bx - s/2:.0f}" y="{by - s/2:.0f}" width="{s:.0f}" height="{s*.7:.0f}" fill="{pedra}" stroke="{TINTA}" stroke-width="8" transform="rotate({ang:.0f} {bx:.0f} {by:.0f})"/>'
+    return o
+def entulho(ta):
+    """monte na frente de Bruno (esconde as pernas dele depois da queda)."""
+    if ta < 16.15: return ""
+    u = eout(seg(ta, 16.1, 16.6)); x = COLUNA_X - 30; r = random.Random(9); o = ""
+    for i in range(9):
+        bx = x + r.uniform(-140, 260); s = r.uniform(80, 150)*u; by = FLOOR - s*.35 - r.uniform(0, 60)*u
+        o += f'<rect x="{bx - s/2:.0f}" y="{by - s/2:.0f}" width="{s:.0f}" height="{s*.7:.0f}" rx="10" fill="#4A525C" stroke="{TINTA}" stroke-width="8" transform="rotate({r.uniform(-30, 30):.0f} {bx:.0f} {by:.0f})"/>'
+    return o
+
+CEU_FLASH = [(2.3, 1.0), (3.4, .45), (8.8, .4), (10.0, 1.0), (12.5, .35), (19.8, 1.0), (21.7, .8)]
+def clarão(ta):
+    k = 0.0
+    for t0, a in CEU_FLASH:
+        d = ta - t0
+        if 0 <= d < .5: k = max(k, a*(math.exp(-d*9) + .4*(d > .12)*math.exp(-(d - .12)*14)))
+    return k
+def fundo_mundo(cam, tr, ta):
+    fl = clarão(ta)
+    o = cam.paral(tr, '<defs><linearGradient id="ceuT" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070C14"/>'
+                      '<stop offset=".6" stop-color="#16283A"/><stop offset="1" stop-color="#3A5468"/></linearGradient></defs>'
+                      '<rect x="-1500" y="-1500" width="4100" height="5000" fill="url(#ceuT)"/>', 0.0)
+    if fl > 0:
+        o += cam.paral(tr, f'<rect x="-1500" y="-1500" width="4100" height="5000" fill="#BFE4FF" opacity="{.55*fl:.2f}"/>', 0.0)
+        o += cam.paral(tr, raio((300 + 400*math.sin(ta*7), -600), (200 + 300*math.cos(ta*5), 900), int(ta*10), 1.2, 3), .2)
+    o += cam.paral(tr, f'<g transform="translate({-40*tr:.0f},0)">{NUV1}</g>', .15)
+    o += cam.paral(tr, SERRA, .3) + cam.paral(tr, f'<g transform="translate({-80*tr:.0f},0)">{NUV2}</g>', .4)
+    o += cam.paral(tr, RUINAS, .65)
+    o += CHAO + coluna(ta)
+    if fl > 0: o += f'<rect x="-6000" y="{FLOOR}" width="12000" height="4000" fill="#BFE4FF" opacity="{.18*fl:.2f}"/>'
+    return DEFS + o
+
+# ================================================================== personagens e armas (u)
+def manopla_u(arm, fogo_k, pal, t, seed):
+    """antebraço blindado + punho grande com runa e chama."""
+    o = ""; c = arm[1]; m = arm[2]
+    a0 = (mix(c[0], m[0], .25), mix(c[1], m[1], .25))
+    o += TR._linha([a0, m], 19) + TR._linha([a0, m], 9, "#3C3F4C")
+    cor = PAL[pal][1]
+    o += TR._linha([(mix(a0[0], m[0], .3), mix(a0[1], m[1], .3)), (mix(a0[0], m[0], .8), mix(a0[1], m[1], .8))], 3.4, cor)
+    o += f'<circle cx="{m[0]:.1f}" cy="{m[1]:.1f}" r="16" fill="{TINTA}"/><circle cx="{m[0]:.1f}" cy="{m[1]:.1f}" r="10" fill="#3C3F4C"/>'
+    o += f'<circle cx="{m[0]:.1f}" cy="{m[1]:.1f}" r="4.5" fill="{cor}"/>'
+    if fogo_k > 0.02:
+        o += halo(m[0], m[1], 46*fogo_k, "gFo" if pal == "fogo" else "gRo", .9)
+        o += chama(m[0], m[1] - 4, 15*fogo_k, t, seed, pal, 1.4)
+    return o
+
+def martelo_u(G, sa, carga, t):
+    cab = RG.to(G, 60, sa); pomo = RG.to(G, 18, sa + 180)
+    o = TR._linha([pomo, cab], 9.5) + TR._linha([pomo, cab], 4, "#7A5234")
+    o += f'<g transform="translate({cab[0]:.1f},{cab[1]:.1f}) rotate({-sa:.1f})">'
+    o += f'<rect x="-27" y="-16" width="54" height="32" rx="4" fill="#59616E" stroke="{TINTA}" stroke-width="4.5"/>'
+    o += f'<rect x="-27" y="-16" width="54" height="10" rx="3" fill="#7C8794"/>'
+    o += f'<rect x="-30" y="-19" width="8" height="38" rx="2" fill="#3F4550" stroke="{TINTA}" stroke-width="3.5"/><rect x="22" y="-19" width="8" height="38" rx="2" fill="#3F4550" stroke="{TINTA}" stroke-width="3.5"/>'
+    runa = "#8FEAFF" if carga > .1 else "#2E5A70"
+    o += f'<path d="M-8 -9 L0 0 L-6 2 L4 10" fill="none" stroke="{runa}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>'
+    o += '</g>'
+    if carga > .05:
+        o += halo(cab[0], cab[1], 70*carga, "gRa", .8)
+        q = int(t*30)
+        for i in range(int(2 + 3*carga)):
+            r = random.Random(q*17 + i); a0 = r.uniform(0, 6.28); a1 = a0 + r.uniform(.7, 2)
+            p0 = (cab[0] + math.cos(a0)*26, cab[1] + math.sin(a0)*20); p1 = (cab[0] + math.cos(a1)*(30 + 30*carga), cab[1] + math.sin(a1)*(26 + 30*carga))
+            pts = raio_pts(p0, p1, q*5 + i, .3, 3); d = "M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in pts)
+            o += f'<path d="{d}" fill="none" stroke="#5AD2FF" stroke-width="5" opacity=".6"/><path d="{d}" fill="none" stroke="#FFF" stroke-width="1.8"/>'
+    return o
+
+def fogo_k(ta):
+    """intensidade do fogo nas manoplas."""
+    k = .25 + .75*seg(ta, 1.0, 1.3)
+    if 4.3 <= ta: k = 1.0
+    if 9.4 <= ta < 11.0: k = 1 + 1.6*seg(ta, 9.4, 10.8)
+    if 11.0 <= ta < 14.0: k = 2.4
+    if 14.0 <= ta < 15.0: k = .6
+    if 16.3 <= ta: k = mix(1.2, .15, seg(ta, 16.3, 17.6))
+    if 20.4 <= ta: k = mix(.15, 1.6, eout(seg(ta, 20.4, 20.7)))
+    return k
+def pal_k(ta): return "roxo" if 14.5 <= ta < 18.5 else "fogo"
+def carga_b(ta):
+    k = .35
+    if 9.6 <= ta < 11.0: k = .35 + .65*seg(ta, 9.6, 10.0) + .6*(ta >= 10.0)
+    if 11.0 <= ta < 14.0: k = 1.4
+    if 19.3 <= ta: k = 1.0
+    return k
+def martelo_na_mao(ta): return not (15.6 <= ta < 19.5)
+
+def boneco(kind, ta, tr, branco=False):
+    p = pose(kind, ta); f = FACE[kind]; ex = expr(kind, ta); pisc = (ta % 3.3) < .08
+    o = ""
+    if kind == "kenzo":
+        fk, pal = fogo_k(ta), pal_k(ta)
+        far = p["far"]; o += TR._linha(far, RG.LW) + manopla_u(far, fk*.85, pal, tr, 3)
+    else:
+        far = p["far"]; o += TR._linha(far, RG.LW) + f'<circle cx="{far[2][0]:.1f}" cy="{far[2][1]:.1f}" r="11.5" fill="{TINTA}"/>'
+    for j in (0, 1):
+        fx_, fy_, fa = p["feet"][j]
+        o += TR._linha([p["hip"], p["knees"][j], (fx_, fy_)], RG.LW) + RG._sapato(fx_, fy_, fa)
+    o += TR._linha([p["hip"], p["neck"]], RG.LW)
+    hx, hy = p["head"]; k = RG.CAB_R/TR.R_CAB
+    o += (f'<g transform="translate({hx:.2f},{hy:.2f}) rotate({p["head_rot"]:.1f}) scale({k:.4f}) translate(-205,-222)">'
+          + TR._cabeca(kind, 205, 222, "lado", ex, pisc, p["mola"]) + '</g>')
+    near = p["near"]
+    if kind == "kenzo":
+        o += TR._linha(near, RG.LW) + manopla_u(near, fogo_k(ta), pal_k(ta), tr, 9)
+    else:
+        if martelo_na_mao(ta): o += martelo_u(p["grip"], p["sa"], carga_b(ta), tr)
+        o += TR._linha(near, RG.LW) + f'<circle cx="{near[2][0]:.1f}" cy="{near[2][1]:.1f}" r="11.5" fill="{TINTA}"/>'
+    sx = f*K*p["hip"][0]; ss = 1/(1 + p["jy"]/250)
+    sombra = f'<ellipse cx="{sx:.0f}" cy="{FLOOR + 6}" rx="{110*ss:.0f}" ry="{16*ss:.0f}" fill="#000" opacity="{.4*ss:.2f}"/>'
+    filt = ' filter="url(#branco)"' if branco else ""
+    return sombra + f'<g transform="translate(0,{FLOOR}) scale({f*K},{K})"{filt}>{o}</g>'
+
+def rastro_punho(ta, qual, pal="fogo"):
+    """rastro de fogo do punho (quando ele anda rápido)."""
+    a = [punho_w(ta - i*.016, qual) for i in range(7)]
+    v = math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1])/.016
+    if v < 900: return ""
+    k = min(1, (v - 900)/2500); o = ""
+    for i, q in enumerate(a[1:], 1):
+        o += f'<circle cx="{q[0]:.0f}" cy="{q[1]:.0f}" r="{(34 - i*4)*(.6 + k):.0f}" fill="{PAL[pal][1 if i < 3 else 0]}" opacity="{(1 - i/7)*.8*k:.2f}"/>'
+    return o
+def rastro_martelo(ta):
+    if not martelo_na_mao(ta): return ""
+    a = [martelo_w(ta - i*.016) for i in range(7)]
+    v = math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1])/.016
+    if v < 1100: return ""
+    k = min(1, (v - 1100)/3000); d = "M" + " L".join(f"{x:.0f} {y:.0f}" for x, y in a)
+    return (f'<path d="{d}" fill="none" stroke="#5AD2FF" stroke-width="{90*k:.0f}" opacity="{.35*k:.2f}" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path d="{d}" fill="none" stroke="#FFFFFF" stroke-width="{24*k:.0f}" opacity="{.7*k:.2f}" stroke-linecap="round" stroke-linejoin="round"/>')
+
+# ================================================================== objetos soltos
+def martelo_solto(x, y, ang, carga, tr, s=K):
+    G = (0, 0)
+    return f'<g transform="translate({x:.0f},{y:.0f}) scale({s:.3f})">' + martelo_u(G, ang, carga, tr) + '</g>'
+CRAVADO = (-1300, FLOOR + 30, 160)       # x, y da mão (cabo), ângulo: cabeça para baixo
+def martelo_voo_I(ta):
+    """do golpe (15.6) até cravar no chão (16.6)."""
+    p0 = pose("bruno", 15.6); g0 = mundo("bruno", p0["grip"]); u = seg(ta, 15.6, 16.6)
+    x = mix(g0[0], CRAVADO[0], eio(u)); y = mix(g0[1], CRAVADO[1] - 120, u) - 1300*math.sin(math.pi*u)
+    if u >= 1: y = CRAVADO[1] - 120
+    ang = mix(-60, 4*360 + CRAVADO[2], eout(u))
+    return x, y, ang
+def martelo_voo_K(ta):
+    g1 = mundo("bruno", pose("bruno", 19.5)["grip"]); u = seg(ta, 19.0, 19.5)
+    x = mix(CRAVADO[0], g1[0], ein(u)*.3 + .7*u); y = mix(CRAVADO[1] - 120, g1[1], u) - 260*math.sin(math.pi*u)
+    ang = mix(CRAVADO[2], 3*360 + 180, u)
+    return x, y, ang
+def martelo_mundo(ta, tr):
+    if 15.6 <= ta < 19.0:
+        x, y, ang = martelo_voo_I(ta)
+        tremor = 6*math.sin(tr*90)*seg(ta, 18.3, 18.5) if ta > 18.3 else 0
+        c = .2 + .9*seg(ta, 18.3, 18.9) if ta > 18.3 else .1
+        return martelo_solto(x + tremor, y, ang, c, tr)
+    if 19.0 <= ta < 19.5:
+        x, y, ang = martelo_voo_K(ta); return martelo_solto(x, y, ang, 1.2, tr) + halo(x, y, 260, "gRa", .7)
+    return ""
+
+def bolas_fogo(ta, tr):
+    """2 bolas lançadas do ar (7.9 e 8.1), rebatidas pelo martelo em 8.15 e 8.40."""
+    o = ""
+    for t0, t1, q in ((7.9, 8.15, 0), (8.1, 8.40, 1)):
+        if t0 <= ta < t1:
+            p0 = punho_w(t0, q); p1 = martelo_w(t1); u = seg(ta, t0, t1)
+            x, y = mix(p0[0], p1[0], u), mix(p0[1], p1[1], u)
+            for i in range(1, 6):
+                uu = max(0, u - i*.06); xx, yy = mix(p0[0], p1[0], uu), mix(p0[1], p1[1], uu)
+                o += f'<circle cx="{xx:.0f}" cy="{yy:.0f}" r="{60 - i*8}" fill="#FF7A20" opacity="{.5 - i*.08:.2f}"/>'
+            o += halo(x, y, 200, "gFo") + chama(x, y, 70, tr, q*5, "fogo", .6)
+    return o
+
+def raio_chao(ta, tr):
+    """7.35: o raio corre pelo chão do martelo até passar por Kenzo."""
+    if not 7.35 <= ta < 8.1: return ""
+    x0 = martelo_w(7.35)[0]; u = eout(seg(ta, 7.35, 7.85)); x1 = mix(x0, -1500, u)
+    o = f'<rect x="{x1:.0f}" y="{FLOOR - 4}" width="{x0 - x1:.0f}" height="10" fill="#8FEAFF" opacity="{.7*(1 - seg(ta, 7.85, 8.1)):.2f}"/>'
+    o += raio((x0, FLOOR - 10), (x1, FLOOR - 20), int(tr*30), .9, 4, "raio", .12)
+    o += halo(x1, FLOOR - 30, 240, "gRa", .9)
+    return o
+
+# ================================================================== choque de raios (G)
+def ponto_m(ta):
+    """meio do choque: empurra para lá e para cá."""
+    K_ = [(11.0, 0), (11.4, 0), (12.0, 260), (12.6, -300), (13.2, 60), (14.0, 0)]
+    for (a, xa), (b, xb) in zip(K_, K_[1:]):
+        if ta < b: return mix(xa, xb, eio(seg(ta, a, b)))
+    return 0
+def choque(ta, tr):
+    if not 11.0 <= ta < 14.05: return ""
+    u = seg(ta, 11.0, 11.18)
+    pf = punho_w(ta, 0); pm = martelo_w(ta)
+    M = (ponto_m(ta), (pf[1] + pm[1])/2 - 10)
+    fx_ = mix(pf[0], M[0], u); o = ""
+    # feixe de fogo: corpo ondulado
+    n = 14; topo, base = [], []
+    for i in range(n + 1):
+        s = i/n; x = mix(pf[0], fx_, s); y = mix(pf[1], M[1], s)
+        w = (40 + 40*s)*(1 + .18*math.sin(20*s - 30*tr))
+        topo.append((x, y - w)); base.append((x, y + w))
+    for cor, k in (("#FF4A10", 1.0), ("#FFA030", .7), ("#FFE27A", .42), ("#FFFFFF", .18)):
+        pts = [(x, M[1] + (y - M[1])*k + (pf[1] - M[1])*(1 - k)*0) for x, y in topo] + [(x, M[1] + (y - M[1])*k) for x, y in reversed(base)]
+        o += f'<polygon points="{" ".join(f"{x:.0f},{y:.0f}" for x, y in pts)}" fill="{cor}" opacity=".92"/>'
+    for i in range(6):   # bolhas de fogo correndo no feixe
+        s = (tr*2.4 + i/6) % 1; x = mix(pf[0], fx_, s); y = mix(pf[1], M[1], s) + 18*math.sin(i*3 + tr*10)
+        o += chama(x, y, 34 + 10*math.sin(i + tr*9), tr, i, "fogo", .4)
+    # feixe de raio
+    rx = mix(pm[0], M[0], u)
+    for k in range(3): o += raio(pm, (rx, M[1] + 30*math.sin(tr*20 + k)), int(tr*30)*7 + k, 1.1 - k*.25, 2, "raio", .14)
+    if u >= 1:   # bola de energia
+        g = seg(ta, 11.2, 13.9); R0 = 70 + 220*g + 14*math.sin(tr*40)
+        o += halo(M[0], M[1], R0*2.6, "gRa", .7) + halo(M[0], M[1], R0*2.2, "gFo", .6)
+        o += f'<circle cx="{M[0]:.0f}" cy="{M[1]:.0f}" r="{R0:.0f}" fill="#FFFFFF"/>'
+        o += f'<path d="M{M[0]:.0f} {M[1] - R0:.0f} A{R0:.0f} {R0:.0f} 0 0 0 {M[0]:.0f} {M[1] + R0:.0f}" fill="none" stroke="#FF9A20" stroke-width="{18 + 10*g:.0f}"/>'
+        o += f'<path d="M{M[0]:.0f} {M[1] - R0:.0f} A{R0:.0f} {R0:.0f} 0 0 1 {M[0]:.0f} {M[1] + R0:.0f}" fill="none" stroke="#5AD2FF" stroke-width="{18 + 10*g:.0f}"/>'
+        o += arcos(M[0], M[1], R0*1.1, tr, 4, 3, .7) + brasas_em(M[0], M[1], tr, 14, 4, R0)
+        o += FX.faiscas(M[0], M[1], (tr*3) % .5, n=16, seed=int(tr*6), cor="#FFFFFF", vel=1400, g=800, dur=.5)
+    return o
+def pedras(ta, tr):
+    """pedras do chão flutuam durante o choque."""
+    if not 11.3 <= ta < 14.4: return ""
+    r = random.Random(12); o = ""
+    for i in range(14):
+        x = r.uniform(-1100, 1100); s = r.uniform(30, 80); sub = r.uniform(.3, 1.0)
+        h = 520*sub*eout(seg(ta, 11.3 + i*.08, 12.8 + i*.05)) + 20*math.sin(tr*2 + i)
+        if ta > 14.0: h += 2000*(ta - 14.0)*sub; x += (x - ponto_m(14))*(ta - 14)*3
+        o += f'<rect x="{x - s/2:.0f}" y="{FLOOR - h - s/2:.0f}" width="{s:.0f}" height="{s*.7:.0f}" rx="6" fill="#4A525C" stroke="{TINTA}" stroke-width="6" transform="rotate({tr*40*(i % 3 - 1) + i*20:.0f} {x:.0f} {FLOOR - h:.0f})"/>'
+    return o
+
+# ================================================================== macros (tela)
+def manopla_macro(x, y, s, ang, fecha, runa, pal="fogo", tr=0.0, fogo=0.0, arcos_k=0.0):
+    """manopla grande vista de lado. fecha: 0 mão aberta → 1 punho."""
+    cor = PAL[pal][1]
+    o = f'<g transform="translate({x:.0f},{y:.0f}) rotate({ang:.1f}) scale({s:.3f})">'
+    o += f'<rect x="-900" y="-110" width="760" height="220" rx="40" fill="#3A3E4C" stroke="{TINTA}" stroke-width="22"/>'
+    for i in range(4): o += f'<rect x="{-860 + i*170}" y="-110" width="120" height="220" rx="16" fill="#555A6C" stroke="{TINTA}" stroke-width="14"/>'
+    o += f'<path d="M-820 0 L-700 -40 L-560 30 L-420 -30 L-280 10" fill="none" stroke="{cor}" stroke-width="{10 + 8*runa:.0f}" opacity="{.25 + .75*runa:.2f}" stroke-linecap="round"/>'
+    o += f'<rect x="-160" y="-150" width="300" height="300" rx="70" fill="#4A4F60" stroke="{TINTA}" stroke-width="22"/>'
+    for i in range(4):   # dedos: estendidos → dobrados
+        yy = -110 + i*72; L = mix(260, 90, fecha); dob = mix(0, 90, fecha)
+        o += (f'<g transform="translate(120,{yy}) rotate({dob:.0f})"><rect x="0" y="-30" width="{L:.0f}" height="60" rx="28" fill="#5E6478" stroke="{TINTA}" stroke-width="16"/>'
+              f'<rect x="{L*.45:.0f}" y="-30" width="10" height="60" fill="{TINTA}"/></g>')
+    o += f'<circle cx="0" cy="0" r="54" fill="{TINTA}"/><circle cx="0" cy="0" r="{22 + 16*runa:.0f}" fill="{cor}" opacity="{.3 + .7*runa:.2f}"/>'
+    o += '</g>'
+    if fogo > 0: o = halo(x, y, 700*fogo, "gFo" if pal == "fogo" else "gRo", .9) + o + chama(x + 40, y - 60, 260*fogo, tr, 1, pal, 1.3) + brasas_em(x, y - 100, tr, 18, 2, 260*fogo, pal)
+    if arcos_k > 0: o += arcos(x, y, 330, tr, int(3 + 4*arcos_k), 5, 1.2)
+    return o
+
+def macro_A(tr):
+    ta = TEMPO(tr); fe = eio(seg(ta, .3, .9)); ru = seg(ta, .7, 1.05); fg = eout(seg(ta, 1.0, 1.25))*(1 + .05*math.sin(tr*20))
+    cam = Cam(lambda a, t: (560, 960, 1.0 + .08*seg(a, 0, 1.6), mix(-4, 3, seg(a, 0, 1.6))), tremores=[(rt(1.0), 14)], mao=4)
+    fundo = DEFS + f'<rect x="-1500" y="-1500" width="4000" height="5000" fill="#120E16"/>' + halo(560, 960, 900*max(fg, .35 + .25*ru), "gFo", .5) + brasas_em(560, 1500, tr, 30, 8, 700)
+    corpo = manopla_macro(560, 980, .95, -20, fe, ru, "fogo", tr, fg)
+    tela = chuva(tr, .4) + (f'<rect width="1080" height="1920" fill="#FFB060" opacity="{.5*(1 - seg(ta, 1.0, 1.2)):.2f}"/>' if 1.0 <= ta < 1.2 else "")
+    return dict(fundo=(12, 10, 16), chao=dict(y=7000, cor=(0, 0, 0)), fundo_svg=fundo, corpos=[(DEFS, corpo)], fx="",
+                fx_tela=tela, cam=cam, bloom=.45, vinheta=.45, grao=.03)
+
+def macro_B(tr):
+    ta = TEMPO(tr); ergue = eout(seg(ta, 1.9, 2.25)); bolt = ta - 2.3
+    cam = Cam(lambda a, t: (540, mix(1150, 900, eio(seg(a, 1.6, 3.0))), 1.0 + .06*seg(a, 1.6, 3.0), mix(3, -3, seg(a, 1.6, 3.0))), tremores=[(rt(2.3), 30)], punch=[(rt(2.3), .14)], mao=4)
+    fl = clarão(ta)
+    fundo = DEFS + f'<rect x="-1500" y="-1500" width="4000" height="5000" fill="#0A121C"/>' + _nuvens(3, 300, "#16222E", "#1F3040", 8)
+    if fl > 0: fundo += f'<rect x="-1500" y="-1500" width="4000" height="5000" fill="#BFE4FF" opacity="{.6*fl:.2f}"/>'
+    cab = (540, mix(1420, 1220, ergue))
+    corpo = f'<rect x="-1500" y="1500" width="4000" height="2000" fill="#28303A"/><rect x="-1500" y="1500" width="4000" height="14" fill="#56626E"/>'
+    corpo += martelo_solto(cab[0], cab[1], 200, .4 + .6*(ta > 2.3) + .5*seg(ta, 1.6, 2.3), tr, s=11)
+    fx = ""
+    if 0 <= bolt < .45: fx += raio((520, -400), cab, int(tr*30), 3.0, 5) + halo(cab[0], cab[1], 900, "gRa", 1 - bolt/.45)
+    fx += FX.faiscas(cab[0], cab[1] + 150, ta - 2.3, n=40, seed=4, cor="#BFF6FF", vel=1500, g=1600, dur=.7)
+    tela = chuva(tr, .6) + (f'<rect width="1080" height="1920" fill="#FFFFFF" opacity="{.85*(1 - bolt/.12):.2f}"/>' if 0 <= bolt < .12 else "")
+    return dict(fundo=(10, 18, 28), chao=dict(y=7000, cor=(0, 0, 0)), fundo_svg=fundo, corpos=[(DEFS, corpo)], fx=DEFS + fx,
+                fx_tela=tela, cam=cam, bloom=.45, vinheta=.45, grao=.03)
+
+def macro_H(tr):
+    ta = TEMPO(tr); u = seg(ta, 14.0, 15.2); roxo = seg(ta, 14.45, 14.75); bran = 1 - seg(ta, 14.0, 14.35)
+    cam = Cam(lambda a, t: (540, 960, 1.0 + .12*eio(seg(a, 14.3, 15.2)), mix(4, -5, seg(a, 14.0, 15.2))), punch=[(rt(14.75), .15)], tremores=[(rt(14.75), 12)], mao=5)
+    fundo = DEFS + f'<rect x="-1500" y="-1500" width="4000" height="5000" fill="#2A2C34"/>'
+    for i in range(14):
+        r = random.Random(i); x, y = r.uniform(-100, 1180), r.uniform(-100, 2000)
+        fundo += f'<circle cx="{x + 40*math.sin(tr + i):.0f}" cy="{y - 30*tr:.0f}" r="{r.uniform(160, 360):.0f}" fill="url(#gFu)" opacity=".8"/>'
+    pal = "roxo" if roxo > .5 else "fogo"
+    corpo = manopla_macro(540, 1000, .95, -12, 1.0, 1.0, pal, tr, .55 + .3*roxo, arcos_k=1 - .4*roxo)
+    if 14.3 < ta < 14.75: corpo += raio((1300, 700), (560, 990), int(tr*30), 2.0, 3)
+    tela = f'<rect width="1080" height="1920" fill="#FFFFFF" opacity="{bran:.2f}"/>' if bran > 0 else ""
+    return dict(fundo=(42, 44, 52), chao=dict(y=7000, cor=(0, 0, 0)), fundo_svg=fundo, corpos=[(DEFS, corpo)], fx="",
+                fx_tela=tela, cam=cam, bloom=.5, vinheta=.45, grao=.03)
+
+# ================================================================== planos no mundo
+def mundo_plano(tr, cam, fx="", impacto=None, tela="", mb=1, frente=""):
+    ta = TEMPO(tr); branco = impacto is not None
+    ck = boneco("kenzo", ta, tr, branco); cb = boneco("bruno", ta, tr, branco)
+    rast = "" if branco else (rastro_punho(ta, 0, pal_k(ta)) + rastro_punho(ta, 1, pal_k(ta)) + rastro_martelo(ta))
+    corpos = cb + ck + martelo_mundo(ta, tr) + entulho(ta) + frente
+    if branco:
+        return dict(fundo=(6, 6, 10), chao=dict(y=9000, cor=(6, 6, 10)), fundo_svg=DEFS + '<rect x="-6000" y="-6000" width="12000" height="12000" fill="#06060A"/>',
+                    corpos=[(DEFS, corpos)], fx=DEFS + fx, fx_tela=linhas_foco(impacto[0], impacto[1], tr, 1.0) + tela, cam=cam,
+                    bloom=0, vinheta=.1, grao=.03, pes_y=[], luz=None)
+    return dict(fundo=(10, 16, 24), chao=dict(y=9000, cor=(0, 0, 0)), fundo_svg=fundo_mundo(cam, tr, ta),
+                corpos=[(DEFS, corpos)], fx=DEFS + rast + fx, fx_tela=chuva(tr) + tela, cam=cam, luz=None, grade="neutro",
+                bloom=.4, vinheta=.35, grao=.025, pes_y=[], mb=mb)
+
+def luz_tela(cam, tr, p, cor, r=700, op=.35):
+    """luz colorida que o fogo/raio joga na cena (tela)."""
+    s = cam.tela(tr, p); gid = "lz" + cor[1:]
+    return (f'<defs><radialGradient id="{gid}"><stop offset="0" stop-color="{cor}" stop-opacity="1"/><stop offset=".45" stop-color="{cor}" stop-opacity=".45"/>'
+            f'<stop offset="1" stop-color="{cor}" stop-opacity="0"/></radialGradient></defs>'
+            f'<circle cx="{s[0]:.0f}" cy="{s[1]:.0f}" r="{r*1.3:.0f}" fill="url(#{gid})" opacity="{min(1, op*1.8):.2f}"/>')
+
+def cena_C(tr):
+    ta = TEMPO(tr)
+    def fn(a, t):
+        u = eio(seg(a, 3.0, 4.2)); z = mix(.4, .5, u)
+        return mix(0, 0, u), mix(cy_chao(z) - 1500, cy_chao(z) - 40, u), z, mix(-4, 0, u)
+    cam = Cam(fn, punch=[(rt(4.3), .12)], tremores=[(rt(4.3), 10)], mao=4)
+    fx = ""
+    if ta >= 4.3:
+        for q in (0, 1): fx += explosao(punho_w(4.3, q), ta - 4.3, .45, "fogo", q)
+    return mundo_plano(tr, cam, fx, tela=luz_tela(cam, tr, punho_w(ta), "#FF8A30", 500, .12*fogo_k(ta)))
+
+D_CORTES = [(4.6, -200, .62, -3, 1080), (5.12, -120, .86, 5, 1100), (5.36, 60, .95, -6, 1060), (5.62, -40, 1.05, 4, 1180),
+            (5.90, 0, .7, 0, 1080)]
+def cena_D(tr):
+    ta = TEMPO(tr)
+    def fn(a, t):
+        if a < 4.95:
+            xk = hip_w("kenzo", a)[0]; z = .7; return xk + 260, cy_chao(z) - 40, z, -3
+        if a >= 6.15:   # segue o Kenzo deslizando
+            u = eio(seg(a, 6.15, 6.75)); xk = hip_w("kenzo", a)[0]; z = mix(.8, .66, u)
+            return mix(-40, xk + 200, u), cy_chao(z) - 40, z, mix(-5, 2, u)
+        c = D_CORTES[0]
+        for k_ in D_CORTES:
+            if a >= k_[0]: c = k_
+        t0, cx, z, rol, tl = c; dt = a - t0
+        return cx + 60*dt, cy_chao(z, tl) - 40, z*(1 + .03*dt), rol + 3*dt
+    hits = [5.12, 5.36, 5.62, 6.15]
+    cam = Cam(fn, tremores=[(rt(h), 18 + 8*(h == 6.15)) for h in hits], punch=[(rt(h), .12 if h != 6.15 else .22) for h in hits], mao=5)
+    fx = ""; tela = ""
+    for i, h in enumerate(hits[:3]):
+        age = tr - rt(h); p = punho_w(h, 1 if i == 1 else 0)
+        fx += explosao(p, age, .5, "fogo", i) + estrela(p, age, .8, .2, "#FFE7B0")
+        if 0 <= age < .12: tela += linhas_foco(540, 900, tr, 1 - age/.12)
+    age = tr - rt(6.15); p = martelo_w(6.15)
+    fx += estrela(p, age, 1.1) + arcos(p[0], p[1], 120, tr, 5, 1, .9) * (0 <= age < .4)
+    fx += explosao(p, age, .6, "raio", 7)
+    if 6.15 <= ta < 6.8:   # sulcos de faísca dos pés deslizando
+        for q in (0, 1):
+            pf = mundo("kenzo", pose("kenzo", ta)["feet"][q]); fx += FX.faiscas(pf[0], FLOOR, (tr*4) % .3, n=8, seed=int(tr*12) + q, cor="#FFD080", vel=600, g=900, dur=.3)
+            fx += f'<rect x="{pf[0]:.0f}" y="{FLOOR - 3}" width="{max(0, hip_w("kenzo", 6.15)[0] - pf[0]):.0f}" height="8" fill="#FF9A40" opacity=".6"/>'
+    if 4.7 < ta < 5.0: tela += linhas_horiz(tr, .7)
+    tela += luz_tela(cam, tr, punho_w(ta), "#FF8A30", 520, .14)
+    for i, h in enumerate(hits):
+        if 0 <= tr - rt(h) < 1/30: tela += f'<rect width="1080" height="1920" fill="#FFFFFF" opacity=".45"/>'
+    return mundo_plano(tr, cam, fx, tela=tela, mb=2 if any(h - .1 < ta < h for h in hits) else 1)
+
+def cena_E(tr):
+    ta = TEMPO(tr)
+    def fn(a, t):
+        if a < 7.35: u = eio(seg(a, 7.0, 7.35)); z = mix(.66, .72, u); return mix(-200, 80, u), cy_chao(z, 1150) - 40, z, mix(2, 6, u)
+        if a < 7.9:  # segue o raio e o salto
+            u = eio(seg(a, 7.35, 7.9)); hk = head_w("kenzo", a); z = mix(.72, .62, u)
+            return mix(80, hk[0] + 150, u), mix(cy_chao(z, 1150) - 40, hk[1] + 300, u), z, mix(6, -4, u)
+        u = eio(seg(a, 7.9, 8.6)); z = mix(.62, .56, u)
+        return mix(head_w("kenzo", 7.9)[0] + 150, 0, u), mix(head_w("kenzo", 7.9)[1] + 300, cy_chao(z) - 40, u), z, mix(-4, 0, u)
+    hits = [7.35, 8.15, 8.40]
+    cam = Cam(fn, tremores=[(rt(h), 22) for h in hits], punch=[(rt(h), .15) for h in hits], mao=5)
+    fx = raio_chao(ta, tr) + bolas_fogo(ta, tr)
+    age = tr - rt(7.35); p = martelo_w(7.35)
+    fx += explosao((p[0], FLOOR - 20), age, .8, "raio", 2) + FX.poeira(p[0], FLOOR, ta - 7.35, n=12, s=2.0)
+    for i, h in enumerate(hits[1:]):
+        age = tr - rt(h); fx += explosao(martelo_w(h), age, .9, "fogo", 5 + i)
+    tela = luz_tela(cam, tr, punho_w(ta), "#FF8A30", 520, .14)
+    if 7.35 <= ta < 7.8: tela += f'<rect width="1080" height="1920" fill="#5AD2FF" opacity="{.18*(1 - seg(ta, 7.35, 7.8)):.2f}"/>'
+    imp = p if 0 <= tr - rt(7.35) < 2/30 else None
+    return mundo_plano(tr, cam, fx, impacto=imp, tela=tela, mb=2 if 7.85 < ta < 8.45 else 1)
+
+def cena_F(tr):
+    ta = TEMPO(tr)
+    def fn(a, t):
+        if a < 9.5: z = .56; return 0, cy_chao(z) - 40, z, 0
+        if a < 9.9:   # close nos punhos crescendo
+            p = punho_w(a, 0); u = seg(a, 9.5, 9.9); return p[0] + 60, p[1] - 80, 1.5 + .25*u, -6
+        if a < 10.3:  # close no martelo levantado, raio do céu
+            p = martelo_w(a); u = seg(a, 9.9, 10.3); return p[0] - 60, p[1] + 200, 1.1 + .15*u, 6
+        if a < 10.55: p = head_w("kenzo", a); u = seg(a, 10.3, 10.55); return p[0] + 40, p[1] + 20, 2.3 + .3*u, -4
+        if a < 10.8: p = head_w("bruno", a); u = seg(a, 10.55, 10.8); return p[0] - 40, p[1] + 20, 2.3 + .3*u, 4
+        z = .55; return 0, cy_chao(z) - 40, z, 0
+    cam = Cam(fn, tremores=[(rt(10.0), 30)], punch=[(rt(9.5), .2), (rt(9.9), .2), (rt(10.0), .25), (rt(10.3), .3), (rt(10.55), .3)], mao=6)
+    fx = ""
+    if 10.0 <= ta < 10.45:
+        p = martelo_w(ta); fx += raio((p[0] + 200, p[1] - 2600), p, int(tr*30), 2.6, 5) + halo(p[0], p[1], 600, "gRa", 1 - seg(ta, 10.0, 10.45))
+    tela = luz_tela(cam, tr, punho_w(ta), "#FF8A30", 700, .18)
+    if 0 <= tr - rt(10.0) < 2/30: tela += '<rect width="1080" height="1920" fill="#FFFFFF" opacity=".85"/>'
+    return mundo_plano(tr, cam, fx, tela=tela)
+
+def cena_G(tr):
+    ta = TEMPO(tr)
+    def fn(a, t):
+        M = (ponto_m(a), FLOOR - 400)
+        if a < 11.4: u = eio(seg(a, 11.0, 11.4)); z = mix(.52, .62, u); return M[0]*.5, cy_chao(z) - 60, z, mix(0, -4, u)
+        if a < 12.6: u = eio(seg(a, 11.4, 12.6)); z = mix(.62, .82, u); return M[0]*.7, cy_chao(z, 1150) - 60, z, mix(-4, 6, u)
+        if a < 13.4: u = eio(seg(a, 12.6, 13.4)); z = mix(1.1, 1.25, u); return M[0], M[1] + 60, z, mix(-7, -2, u)
+        u = eio(seg(a, 13.4, 14.0)); z = mix(.62, .9, u); return M[0]*.6, cy_chao(z) - 60, z, mix(3, 0, u)
+    cam = Cam(fn, tremores=[(rt(11.0), 20), (rt(12.6), 14), (rt(13.4), 14)], punch=[(rt(11.0), .14), (rt(12.6), .18), (rt(13.4), .12)], mao=9)
+    fx = pedras(ta, tr) + choque(ta, tr)
+    M = (ponto_m(ta), (punho_w(ta)[1] + martelo_w(ta)[1])/2)
+    tela = luz_tela(cam, tr, M, "#FFFFFF", 600, .16) + luz_tela(cam, tr, punho_w(ta), "#FF7A20", 800, .16) + luz_tela(cam, tr, martelo_w(ta), "#3AA0FF", 800, .16)
+    if ta >= 13.85: tela += f'<rect width="1080" height="1920" fill="#FFFFFF" opacity="{seg(ta, 13.85, 14.0):.2f}"/>'
+    return mundo_plano(tr, cam, fx, tela=tela)
+
+def cena_I(tr):
+    ta = TEMPO(tr)
+    def fn(a, t):
+        if a < 15.6: u = eio(seg(a, 15.2, 15.6)); z = mix(.62, .8, u); return mix(-500, -150, u), cy_chao(z) - 40, z, mix(-3, 3, u)
+        if a < 16.15:   # segue Bruno voando
+            hb = hip_w("bruno", a); u = eio(seg(a, 15.62, 16.0)); z = mix(.8, .62, u); return mix(0, hb[0] - 150, u), cy_chao(z) - 60, z, mix(3, -5, u)
+        u = eio(seg(a, 16.15, 17.0)); z = mix(.66, .5, u); return mix(COLUNA_X - 250, 300, u), cy_chao(z) - 50, z, mix(-5, 0, u)
+    cam = Cam(fn, tremores=[(rt(15.6), 36), (rt(16.1), 40)], punch=[(rt(15.6), .35), (rt(16.1), .25)], mao=5)
+    p = punho_w(15.6, 0); age = tr - rt(15.6)
+    fx = explosao(p, age, 1.2, "roxo", 3) + estrela(p, age, 1.6, .3, "#E8C8FF")
+    fx += fumaca(COLUNA_X + 60, FLOOR - 300, ta - 16.1, 16, 2.2, 9, 2.2) + FX.poeira(COLUNA_X, FLOOR, ta - 16.1, n=14, s=2.6, dur=1.4)
+    for i in range(10):   # fumaça da explosão anterior dissipando
+        r = random.Random(i); x = r.uniform(-1400, 1400); fx += f'<circle cx="{x + 60*ta:.0f}" cy="{FLOOR - r.uniform(50, 700):.0f}" r="{r.uniform(150, 320):.0f}" fill="url(#gFu)" opacity="{.7*(1 - seg(ta, 15.2, 16.5)):.2f}"/>'
+    if 15.6 <= ta < 16.1:
+        hb = mundo("bruno", pose("bruno", ta)["head"]); fx += linhas_horiz(tr, .0)
+    imp = p if 0 <= age < 3/30 else None
+    tela = luz_tela(cam, tr, punho_w(ta), "#A050FF", 600, .18)
+    if 15.62 < ta < 16.1: tela += linhas_horiz(tr, .8)
+    if 3/30 <= age < 4/30: tela += '<rect width="1080" height="1920" fill="#E8C8FF" opacity=".8"/>'
+    return mundo_plano(tr, cam, fx, impacto=imp, tela=tela, mb=2 if 15.5 < ta < 16.1 else 1)
+
+def cena_J(tr):
+    ta = TEMPO(tr)
+    def fn(a, t):
+        if a < 18.3:
+            hk = head_w("kenzo", a); u = eio(seg(a, 17.0, 18.3)); z = mix(.75, 1.0, u); return hk[0] + 60, hk[1] + 380, z, mix(-2, 2, u)
+        u = eio(seg(a, 18.3, 18.6)); z = mix(1.0, .9, u)   # puxa foco para o martelo tremendo
+        return mix(head_w("kenzo", a)[0] + 60, CRAVADO[0] + 150, u), mix(head_w("kenzo", a)[1] + 380, FLOOR - 250, u), z, mix(2, -4, u)
+    cam = Cam(fn, punch=[(rt(18.6), .2)], mao=3)
+    p = punho_w(ta, 0)
+    fx = fumaca(p[0], p[1] - 40, (ta - 16.6) % 1.6, 5, .4, int((ta - 16.6)/1.6), 1.6, "#6A5A80")
+    if ta > 18.3: fx += arcos(CRAVADO[0], CRAVADO[1] - 120, 160, tr, 3, 2, .8)
+    return mundo_plano(tr, cam, fx)
+
+def cena_K(tr):
+    ta = TEMPO(tr)
+    def fn(a, t):
+        if a < 19.5:   # segue o martelo voltando
+            x, y, _ = martelo_voo_K(a); u = eio(seg(a, 19.0, 19.2)); z = .62
+            return mix(CRAVADO[0] + 150, x, u), mix(FLOOR - 250, y + 150, u), z, mix(-4, 5, seg(a, 19.0, 19.5))
+        if a < 20.2: hb = head_w("bruno", a); u = eio(seg(a, 19.5, 20.2)); z = mix(.8, 1.0, u); return hb[0] - 120, hb[1] + 320, z, mix(5, 0, u)
+        if a < 20.95: hk = head_w("kenzo", a); u = eio(seg(a, 20.2, 20.95)); z = mix(1.15, 1.3, u); return hk[0] + 80, hk[1] + 300, z, mix(-3, 3, u)
+        u = eio(seg(a, 20.95, 21.6)); z = mix(.44, .52, u); return mix(700, 620, u), cy_chao(z) - 40, z, 0
+    cam = Cam(fn, tremores=[(rt(19.5), 20), (rt(19.8), 34), (rt(20.5), 16)], punch=[(rt(19.5), .2), (rt(19.8), .3), (rt(20.5), .25), (rt(21.5), .2)], mao=6)
+    fx = ""
+    if 19.0 <= ta < 19.5:
+        x, y, _ = martelo_voo_K(ta); fx += linhas_horiz(tr, 0)
+    if 19.8 <= ta < 20.3:
+        p = mundo("bruno", pose("bruno", ta)["grip"]); fx += raio((p[0] - 300, p[1] - 2600), martelo_w(ta), int(tr*30), 2.6, 5) + halo(p[0], p[1], 700, "gRa", 1 - seg(ta, 19.8, 20.3))
+    if ta >= 20.4:
+        for q in (0, 1): fx += explosao(punho_w(20.45, q), ta - 20.45, .5, "fogo", q + 3)
+    tela = ""
+    if 19.0 <= ta < 19.5: tela += linhas_horiz(tr, .9)
+    if 0 <= tr - rt(19.8) < 2/30: tela += '<rect width="1080" height="1920" fill="#FFFFFF" opacity=".85"/>'
+    fim = seg(ta, 21.55, 21.62)
+    if fim > 0: tela += f'<rect width="1080" height="1920" fill="#000" opacity="{fim:.2f}"/>'
+    tela += luz_tela(cam, tr, punho_w(ta), "#FF8A30", 600, .12*fogo_k(ta))
+    return mundo_plano(tr, cam, fx, tela=tela, mb=2 if 19.0 < ta < 19.5 or ta > 21.0 else 1)
+
+CENAS = [(0.0, macro_A), (1.6, macro_B), (3.0, cena_C), (4.6, cena_D), (7.0, cena_E), (9.2, cena_F), (11.0, cena_G),
+         (14.0, macro_H), (15.2, cena_I), (17.0, cena_J), (19.0, cena_K)]
+def plano(tr):
+    ta = TEMPO(tr); f = CENAS[0][1]
+    for t0, fn in CENAS:
+        if ta >= t0: f = fn
+    return f(tr)
+
+class LegSobe(LG.Legendas):
+    def __call__(self, t):
+        out = super().__call__(t)
+        if out is None: return None
+        for t0, t1, _ in self.itens:
+            if t0 <= t < t1:
+                dy = int(round(16*(1 - eout((t - t0)/.28))))
+                if dy: out = np.roll(out, dy, axis=0)
+        return out
+LEG = LegSobe([(rt(.3), rt(1.55), "Um roubou o fogo do *vulcão*."),
+               (rt(1.7), rt(2.95), "O outro domou a *tempestade*."),
+               (rt(11.3), rt(13.7), "Fogo contra *raio*."),
+               (rt(17.3), rt(18.5), "Achou que tinha *vencido*."),
+               (rt(20.0), DUR - .05, "Isso foi só o *primeiro* round.")])
+FILME = R.Filme([(DUR, plano)], legendas=LEG)
+
+# ================================================================== som (nítido)
+def som(saida):
+    from motor.som import (Mix, whoosh_c, gravar, SR, claro, estalo_raio, trovao, fogo, zumbido, soco_fogo, explosao as expl,
+                           ruido, pb, pad, corda, sino, banda)
+    M = Mix(DUR)
+    def chuva_s(d):
+        x = ruido(d); return (banda(x, 2, 6)*.35 + (x - pb(x, 2))*.15).astype(np.float32)
+    def taiko(k=1.0):
+        n = int(.6*SR); t = np.arange(n)/SR; f = 55 + 70*np.exp(-t*18)
+        return ((np.sin(2*np.pi*np.cumsum(f)/SR)*np.exp(-t*5) + .4*banda(ruido(.6), 3, 12)[:n]*np.exp(-t*30))*.8*k).astype(np.float32)
+    def subida(d):
+        n = int(d*SR); t = np.arange(n)/SR; x = ruido(d); return (banda(x, 2, 10)*(t/d)**2*.8).astype(np.float32)
+    M.add(0, chuva_s(DUR), .35)
+    M.add(0, trovao(4), .5); M.add(rt(3.4), trovao(3), .4); M.add(rt(8.8), trovao(3), .35); M.add(rt(12.5), trovao(3), .3)
+    # A/B
+    M.add(rt(.3), zumbido(.8, 70, .4), .5); M.add(rt(1.0), fogo(1.2, 1.4), 1.0); M.add(rt(1.0), soco_fogo(1.0), .7)
+    M.add(rt(1.6), zumbido(1.4, 110, .8), .5); M.add(rt(2.3), estalo_raio(2.0), 1.1)
+    # C/D
+    M.add(rt(3.0), fogo(rt(14.0) - rt(3.0), .5), .35); M.add(rt(3.0), zumbido(rt(14.0) - rt(3.0), 90, .4), .3)
+    M.add(rt(4.3), soco_fogo(1.0), .9); M.add(rt(4.3), fogo(.8, 1.2), .8)
+    for h in (5.12, 5.36, 5.62):
+        M.add(rt(h) - .1, whoosh_c(.16), .8); M.add(rt(h), soco_fogo(1.1), 1.0)
+    M.add(rt(5.92), whoosh_c(.35, 1.2), .9); M.add(rt(6.15), estalo_raio(1.0), .9); M.add(rt(6.15), soco_fogo(1.2), .9)
+    M.add(rt(6.2), (banda(ruido(.6), 2, 8)*.6).astype(np.float32), .7)
+    # E
+    M.add(rt(7.05), whoosh_c(.3), .7); M.add(rt(7.35), expl(1.4, 1.0), .9); M.add(rt(7.35), estalo_raio(1.4), .9)
+    M.add(rt(7.62), whoosh_c(.4), .6)
+    for t0 in (7.9, 8.1): M.add(rt(t0), fogo(.3, 1.2), .9); M.add(rt(t0), whoosh_c(.25), .7)
+    for h in (8.15, 8.40): M.add(rt(h), expl(1.2, .9), .9); M.add(rt(h), soco_fogo(1.0), .8)
+    M.add(rt(8.55), soco_fogo(.6), .5)
+    # F
+    M.add(rt(9.4), fogo(rt(11.0) - rt(9.4), 1.0), .8); M.add(rt(9.6), zumbido(rt(11.0) - rt(9.6), 120, 1.0), .5)
+    M.add(rt(9.4), subida(rt(10.0) - rt(9.4)), .6); M.add(rt(10.0), estalo_raio(2.4), 1.2)
+    for t0 in (10.3, 10.55): M.add(rt(t0), whoosh_c(.2), .6)
+    # G
+    d = rt(14.0) - rt(11.0)
+    M.add(rt(11.0), fogo(d, 1.4), 1.0); M.add(rt(11.0), zumbido(d, 140, 1.2), .7)
+    for i in range(12): M.add(rt(11.0) + i*d/12, estalo_raio(.4), .35)
+    M.add(rt(11.0), subida(d), .7)
+    M.add(rt(14.0), expl(2.5, 1.5), 1.2); M.add(rt(14.0), estalo_raio(2.0), .8)
+    # H/I
+    M.add(rt(14.4), zumbido(.8, 180, .8), .6); M.add(rt(14.75), fogo(.6, 1.0), .7)
+    M.add(rt(15.4), whoosh_c(.3, 1.2), .9); M.add(rt(15.6), expl(1.6, 1.3), 1.2); M.add(rt(15.6), estalo_raio(1.2), .9)
+    M.add(rt(16.1), expl(2.0, 1.0), 1.0)
+    for i in range(8): M.add(rt(16.15) + i*.09, soco_fogo(.5), .5)
+    # J/K
+    M.add(rt(18.3), zumbido(1.2, 60, .8), .6)
+    M.add(rt(19.0), whoosh_c(.5, 1.4), 1.0); M.add(rt(19.5), soco_fogo(1.0), .8); M.add(rt(19.8), estalo_raio(2.2), 1.2)
+    M.add(rt(20.45), fogo(1.0, 1.3), 1.0); M.add(rt(20.45), soco_fogo(1.0), .8)
+    M.add(rt(21.0), subida(rt(21.55) - rt(21.0)), .8); M.add(rt(21.58), trovao(2.5), .9)
+    # música: tambores de batalha + baixo + cordas
+    b = 60/140
+    for a0, a1 in ((3.0, 9.2), (11.0, 14.0), (19.5, 21.55)):
+        t_ = rt(a0)
+        while t_ < rt(a1): M.add(t_, taiko(1.0), .5, "mus"); M.add(t_ + b*.75, taiko(.5), .35, "mus"); M.add(t_ + b*1.5, taiko(.7), .4, "mus"); t_ += b*2
+    escala = [146.8, 174.6, 196.0, 220.0, 261.6, 293.7]
+    r = random.Random(3); t_ = rt(4.6)
+    while t_ < rt(9.0): M.add(t_, corda(r.choice(escala)*2, .4), .2, "mus"); t_ += b/2
+    M.add(rt(17.0), pad([73.4, 110, 146.8], rt(19.0) - rt(17.0), .5), .4, "mus")
+    gravar(saida, claro(M.final()))
+
+if __name__ == "__main__":
+    if sys.argv[1] == "still": FILME.still(float(sys.argv[2]), sys.argv[3])
+    elif sys.argv[1] == "som": som(sys.argv[2])
+    else:
+        wav = sys.argv[1] + ".wav"; som(wav); FILME.render(sys.argv[1], audio=wav)
