@@ -58,6 +58,86 @@ def assentar(pose):
     pose["dy"] = L - H - pose.get("pulo", 0.0)
     return pose
 
+# ------------------------------------------------------------------ PISADA: pés que andam de verdade
+class Pisada:
+    """Cada pé tem lugar próprio no chão (em unidades locais ao longo da direção em que o personagem olha).
+    Quando a pose ou o corpo pedem o pé noutro lugar, ele LEVANTA (calcanhar descola), faz um arco com o joelho
+    subindo e PISA (calcanhar primeiro). Com 'ginga', os pés ficam trocando de lugar em ritmo (gingado de luta).
+    fn(t) -> (pose_crua, raiz) ; raiz = deslocamento do personagem para a frente (unidades locais).
+    Simulação determinística com passo fixo a partir de t=0 (mesmo resultado em qualquer processo)."""
+    def __init__(self, fn, ginga=None, limiar=14.0, dt=1/120):
+        self.fn, self.ginga, self.lim, self.dt = fn, ginga or (lambda t: (0.0, 1.0)), limiar, dt
+        self.hist = []           # [(t, {perna: (w, passo)})]
+        self.est = None
+    def _desejo(self, t, pose, raiz):
+        amp, freq = self.ginga(t)
+        out = {}
+        for i, k in enumerate(("pd", "pe")):
+            z = _tornozelo(pose.get(k, {}))[0]
+            z += amp*math.sin(2*math.pi*freq*t + (0 if k == "pd" else math.pi))
+            out[k] = raiz + z
+        return out
+    def _sim_ate(self, t):
+        while not self.hist or self.hist[-1][0] < t:
+            tt = len(self.hist)*self.dt
+            pose, raiz = self.fn(tt); des = self._desejo(tt, pose, raiz)
+            if self.est is None: self.est = {k: [des[k], None] for k in des}
+            ar = pose.get("pulo", 0) > 30
+            for k in ("pd", "pe"):
+                w, ps = self.est[k]
+                if ps and tt >= ps[0] + ps[1]: self.est[k] = [ps[3], None]; w, ps = self.est[k]
+                if ar: self.est[k] = [des[k], None]; continue
+                outro = self.est["pe" if k == "pd" else "pd"][1]
+                err = des[k] - w
+                if ps is None and abs(err) > self.lim and (outro is None or abs(err) > 45 or tt - outro[0] > outro[1]*.55):
+                    b = des[k] + math.copysign(min(8.0, abs(err)*.15), err)
+                    dur = clamp(.11 + abs(err)/1100, .11, .24); h = 10 + min(34, abs(err)*.3)
+                    self.est[k] = [w, (tt, dur, w, b, h)]
+            self.hist.append((tt, {k: tuple(v) for k, v in self.est.items()}))
+    def __call__(self, t):
+        t = max(0.0, t)
+        self._sim_ate(t)
+        i = min(len(self.hist) - 1, int(t/self.dt))
+        pose, raiz = self.fn(t)
+        if pose.get("pulo", 0) > 30: return assentar(pose)
+        pes = {}
+        for k, (w, ps) in self.hist[i][1].items():
+            if ps:
+                t0, dur, a, b, h = ps; u = clamp((t - t0)/dur)
+                z = a + (b - a)*(u*u*(3 - 2*u)); lift = h*math.sin(math.pi*u)
+                pe_ = 30*math.sin(math.pi*min(1, u*2.2)) - 14*math.sin(math.pi*clamp((u - .7)/.3))     # descola / calcanhar pisa
+                pes[k] = (z - raiz, lift, pe_, True)
+            else:
+                pes[k] = (w - raiz, 0.0, None, False)
+        return assentar_pes(pose, pes)
+
+def assentar_pes(pose, pes):
+    """como assentar, mas com o lugar de cada pé dado (z relativo à raiz, altura do pé, ângulo, se está no passo)."""
+    L = sum(BN.L_PERNA)
+    pose = dict(pose)
+    pernas = {k: dict(pose.get(k, {})) for k in ("pd", "pe")}
+    av = pose.get("avanco", 0.0)
+    H = max(_tornozelo(v)[1] + _ext(v.get("pe", 0)) for v in pernas.values())
+    Hmin = .8*min(H, L*.97)                                   # o quadril nunca desaba: o pé longe demais escorrega
+    zmax = math.sqrt(max(1.0, (L*.99)**2 - Hmin**2))
+    pes = {k: (av + max(-zmax, min(zmax, z - av)), lift, pe_, passo) for k, (z, lift, pe_, passo) in pes.items()}
+    for k, v in pernas.items():
+        z, lift, pe_, passo = pes[k]
+        ang = v.get("pe", 0) if pe_ is None else pe_
+        zr = z - av
+        H = min(H, math.sqrt(max(1.0, (L*.995)**2 - zr*zr)) + _ext(ang) + (lift if not passo else 0))
+    passando = sum(math.sin(math.pi*min(1, pes[k][1]/max(1, 44))) for k in pes if pes[k][3])
+    H -= 4*passando                                           # o quadril desce um pouco ao transferir o peso
+    for k, v in pernas.items():
+        z, lift, pe_, passo = pes[k]
+        ang = v.get("pe", 0) if pe_ is None else pe_
+        fle, dobra = _ik_perna(z - av, H - lift - _ext(max(0, ang) if not passo else 0))
+        v["fle"], v["dobra"], v["lev"] = fle, dobra, 0
+        if passo: v["pe"] = ang; v["solta"] = 1 if lift > 3 else 0
+        pose[k] = v
+    pose["dy"] = L - H - pose.get("pulo", 0.0)
+    return pose
+
 # ------------------------------------------------------------------ IK por busca (sem dependências)
 _CACHE = {}
 def ik(lado, alvo, pose_corpo=None, base=None, cotovelo=None, est_max=.6, mao="punho"):

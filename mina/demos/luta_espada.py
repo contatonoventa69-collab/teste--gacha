@@ -76,13 +76,15 @@ def vista_b(ta):
     u = (ta - t0)/(t1 - t0)
     return [("lado", True), ("costas", False), ("lado", False), ("frente", False), ("lado", True)][min(4, int(u*5))]
 
+PIS_K = CO.Pisada(lambda t: (K(t), _trilha(t, PASSOS_K)[0]), ginga=lambda t: (10*(1 - seg(t, 4.1, 4.3)), 1.1))
+PIS_B = CO.Pisada(lambda t: (B(t), _trilha(t, PASSOS_B)[0]), ginga=lambda t: (10*(1 - seg(t, 3.9, 4.1)), 1.1))
 _C = {}
 def estado(ta):
     ta = round(ta, 4)
     if ta in _C: return _C[ta]
-    pk = K(ta); pb = B(ta)
-    dxk, sk = _trilha(ta, PASSOS_K); dxb, sb = _trilha(ta, PASSOS_B)
-    pk = CO.assentar(AC.soma(pk, sk)); pb = CO.assentar(AC.soma(pb, sb))
+
+    dxk = _trilha(ta, PASSOS_K)[0]; dxb = _trilha(ta, PASSOS_B)[0]
+    pk = PIS_K(ta); pb = PIS_B(ta)
     # bind: empurra-empurra tremendo
     if 1.26 < ta < 1.6:
         tr = 3*math.sin(ta*90); pk["giro"] = pk.get("giro", 0) + tr; pb["giro"] = pb.get("giro", 0) - tr

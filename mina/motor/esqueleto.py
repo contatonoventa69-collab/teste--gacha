@@ -229,7 +229,7 @@ def tenis(vista, fx, fz, ax, ay, cores, pe_ang=0.0, solto=False):
         g += f'<path d="M-30 20 Q-20 14 -12 22" stroke="{tl}" stroke-width="1.6" fill="none" opacity=".5"/>'
         # girar no tornozelo por pe_ang leva a bola do pé exatamente a 47+ext abaixo dele,
         # e o assentar já ergueu o tornozelo em ext: a ponta fica no chão e o calcanhar sobe.
-        ang = pe_ang if not solto else max(pe_ang, 18)      # no ar, a ponta aponta um pouco para baixo
+        ang = pe_ang
         tr = f"translate({ax:.1f},{ay:.1f}) scale({sx},1) rotate({ang:.1f})"
         return f'<g transform="{tr}">{g}</g>'
     a_ = math.radians(max(0.0, pe_ang)) if not solto else 0.0

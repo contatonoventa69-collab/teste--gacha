@@ -79,13 +79,14 @@ def pos_b(ta):
         return X0B + 40, y0 + 620*ein(u), True, 40*(1 - u), 0, ("ar2", X0B + 40, y0)
     return X0B, PES, True, 0, 0, None
 
+PIS_K = CO.Pisada(lambda t: (AC.soma(K(t), AC.respiracao(t, .6)), trilha(t, PASSOS_K)[0]), ginga=lambda t: (5, .8))
+PIS_B = CO.Pisada(lambda t: (AC.soma(B(t), AC.respiracao(t, .6, 1.3)), trilha(t, PASSOS_B)[0]), ginga=lambda t: (5, .8))
 _C = {}
 def estado(ta):
     ta = round(ta, 4)
     if ta in _C: return _C[ta]
-    pk = AC.soma(K(ta), AC.respiracao(ta, .6)); pb = AC.soma(B(ta), AC.respiracao(ta, .6, 1.3))
-    dxk, sk = trilha(ta, PASSOS_K); dxb, sb = trilha(ta, PASSOS_B)
-    pk = CO.assentar(AC.soma(pk, sk)); pb = CO.assentar(AC.soma(pb, sb))
+    dxk = trilha(ta, PASSOS_K)[0]; dxb = trilha(ta, PASSOS_B)[0]
+    pk = PIS_K(ta); pb = PIS_B(ta)
     vk, fk = lado_k(ta); xk = X0K + dxk*S*(-1 if fk else 1)
     xb, yb, fb, rb, af, rec = pos_b(ta)
     if xb == X0B: xb -= dxb*S

@@ -59,13 +59,14 @@ def trilha(t, passos):
 
 X0K, X0B = 260, 260 + D*S
 
+PIS_K = CO.Pisada(lambda t: (AC.soma(K(t), AC.respiracao(t, .6)), trilha(t, PASSOS_K)[0]), ginga=lambda t: (6, .8))
+PIS_B = CO.Pisada(lambda t: (AC.soma(B(t), AC.respiracao(t, .6, 1.3)), trilha(t, PASSOS_B)[0]), ginga=lambda t: (6, .8))
 _C = {}
 def estado(ta):
     ta = round(ta, 4)
     if ta in _C: return _C[ta]
-    pk = AC.soma(K(ta), AC.respiracao(ta, .6)); pb = AC.soma(B(ta), AC.respiracao(ta, .6, 1.3))
-    dxk, sk = trilha(ta, PASSOS_K); dxb, sb = trilha(ta, PASSOS_B)
-    pk = CO.assentar(AC.soma(pk, sk)); pb = CO.assentar(AC.soma(pb, sb))
+    dxk = trilha(ta, PASSOS_K)[0]; dxb = trilha(ta, PASSOS_B)[0]
+    pk = PIS_K(ta); pb = PIS_B(ta)
     if 4.05 < ta < 5.62:     # tremem segurando o feixe
         tr = 2.2*math.sin(ta*80); pk["giro"] = pk.get("giro", 0) + tr; pb["giro"] = pb.get("giro", 0) - tr
     xk = X0K + dxk*S; xb = X0B - dxb*S

@@ -94,13 +94,17 @@ def queda(ta):
     return ang
 
 # ------------------------------------------------------------------ posições + contato (nada atravessa)
+# pés que andam: gingado de boxe (troca de base em ritmo) + passos automáticos a cada golpe
+PIS_K = CO.Pisada(lambda t: (AC.soma(K(t), quique(t, 0, .8 if t < 5.9 else 0)), trilha(t, PASSOS_K)[0]),
+                  ginga=lambda t: (14*(1 - seg(t, 5.8, 6.2)), 1.5))
+PIS_B = CO.Pisada(lambda t: (AC.soma(B(t), quique(t, .27, .8 if t < 5.4 else 0)), trilha(t, PASSOS_B)[0]),
+                  ginga=lambda t: (14*(1 - seg(t, 5.3, 5.5)), 1.5))
 _C = {}
 def posicoes(ta):
     ta = round(ta, 4)
     if ta in _C: return _C[ta]
-    pk = AC.soma(K(ta), quique(ta, 0, .8 if ta < 5.9 else 0)); pb = AC.soma(B(ta), quique(ta, .27, .8 if ta < 5.4 else 0))
-    dxk, sk = trilha(ta, PASSOS_K); dxb, sb = trilha(ta, PASSOS_B)
-    pk = CO.assentar(AC.soma(pk, sk)); pb = CO.assentar(AC.soma(pb, sb))
+    dxk = trilha(ta, PASSOS_K)[0]; dxb = trilha(ta, PASSOS_B)[0]
+    pk = PIS_K(ta); pb = PIS_B(ta)
     pk["dy"] += K(ta).get("pulo", 0) * 0; pb["dy"] += 0
     xk = X0K + dxk*S; xb = X0B - dxb*S
     # cabeças nunca se sobrepõem
