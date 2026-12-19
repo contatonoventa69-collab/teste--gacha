@@ -41,16 +41,16 @@ def assentar(pose):
     pose = dict(pose)
     pernas = {k: dict(pose.get(k, {})) for k in ("pd", "pe")}
     no_ar = pose.get("pulo", 0) > 0
-    alt = {k: _tornozelo(v)[1] + _ext(v.get("pe", 0)) for k, v in pernas.items()}
-    H = max(alt.values())                                        # altura do quadril pelo pé de apoio
+    alt = {k: _tornozelo(v)[1] + _ext(v.get("pe", 0)) for k, v in pernas.items() if v.get("livre", 0) < .5}
+    H = max(alt.values()) if alt else 200.0                                        # altura do quadril pelo pé de apoio
     av = pose.get("avanco", 0.0)                                 # quadril avança/recua sobre os pés plantados (peso)
     if not no_ar:
         for k, v in pernas.items():                              # alcance dos pés plantados limita a altura
-            if v.get("solta", 0) > .05: continue
+            if v.get("solta", 0) > .05 or v.get("livre", 0) >= .5: continue
             z = _tornozelo(v)[0] - av
             H = min(H, math.sqrt(max(1.0, (L*.995)**2 - z*z)) + _ext(v.get("pe", 0)))
         for k, v in pernas.items():
-            if v.get("solta", 0) > .05: continue
+            if v.get("solta", 0) > .05 or v.get("livre", 0) >= .5: continue
             z = _tornozelo(v)[0] - av
             fle, dobra = _ik_perna(z, H - _ext(v.get("pe", 0)))
             v["fle"], v["dobra"], v["lev"] = fle, dobra, 0
@@ -68,14 +68,19 @@ class Pisada:
     def __init__(self, fn, ginga=None, limiar=14.0, dt=1/120):
         self.fn, self.ginga, self.lim, self.dt = fn, ginga or (lambda t: (0.0, 1.0)), limiar, dt
         self.hist = []           # [(t, {perna: (w, passo)})]
+        self.base_min = 64.0
         self.est = None
     def _desejo(self, t, pose, raiz):
         amp, freq = self.ginga(t)
         out = {}
         for i, k in enumerate(("pd", "pe")):
             z = _tornozelo(pose.get(k, {}))[0]
-            z += amp*math.sin(2*math.pi*freq*t + (0 if k == "pd" else math.pi))
+            # gingado de lutador: os dois pés vão juntos (o da frente sai, o de trás acompanha) — a base nunca fecha
+            z += amp*math.sin(2*math.pi*freq*t - (.9 if k == "pd" else 0.0))
             out[k] = raiz + z
+        livre = any(pose.get(k, {}).get("livre", 0) > .3 for k in ("pd", "pe"))
+        if not livre and out["pe"] - out["pd"] < self.base_min:      # pé de trás nunca passa o da frente
+            m = (out["pe"] + out["pd"])/2; out["pe"] = m + self.base_min/2; out["pd"] = m - self.base_min/2
         return out
     def _sim_ate(self, t):
         while not self.hist or self.hist[-1][0] < t:
@@ -86,11 +91,14 @@ class Pisada:
             for k in ("pd", "pe"):
                 w, ps = self.est[k]
                 if ps and tt >= ps[0] + ps[1]: self.est[k] = [ps[3], None]; w, ps = self.est[k]
-                if ar: self.est[k] = [des[k], None]; continue
+                if ar or pose.get(k, {}).get("livre", 0) > .3: self.est[k] = [des[k], None]; continue
                 outro = self.est["pe" if k == "pd" else "pd"][1]
                 err = des[k] - w
                 if ps is None and abs(err) > self.lim and (outro is None or abs(err) > 45 or tt - outro[0] > outro[1]*.55):
                     b = des[k] + math.copysign(min(8.0, abs(err)*.15), err)
+                    w2 = self.est["pe" if k == "pd" else "pd"][0]
+                    if not ar and not any(pose.get(q, {}).get("livre", 0) > .3 for q in ("pd", "pe")):
+                        b = min(b, w2 - self.base_min*.8) if k == "pd" else max(b, w2 + self.base_min*.8)
                     dur = clamp(.11 + abs(err)/1100, .11, .24); h = 10 + min(34, abs(err)*.3)
                     self.est[k] = [w, (tt, dur, w, b, h)]
             self.hist.append((tt, {k: tuple(v) for k, v in self.est.items()}))
@@ -112,16 +120,21 @@ class Pisada:
         return assentar_pes(pose, pes)
 
 def assentar_pes(pose, pes):
-    """como assentar, mas com o lugar de cada pé dado (z relativo à raiz, altura do pé, ângulo, se está no passo)."""
+    """como assentar, mas com o lugar de cada pé dado (z relativo à raiz, altura do pé, ângulo, se está no passo).
+    Perna com 'livre' (0..1) = chute/joelhada: segue a pose crua e não sustenta o corpo."""
     L = sum(BN.L_PERNA)
     pose = dict(pose)
     pernas = {k: dict(pose.get(k, {})) for k in ("pd", "pe")}
+    cruas = {k: dict(v) for k, v in pernas.items()}
+    livre = {k: clamp(v.get("livre", 0.0)) for k, v in pernas.items()}
     av = pose.get("avanco", 0.0)
-    H = max(_tornozelo(v)[1] + _ext(v.get("pe", 0)) for v in pernas.values())
+    apoio = [v for k, v in pernas.items() if livre[k] < .5] or list(pernas.values())
+    H = max(_tornozelo(v)[1] + _ext(v.get("pe", 0)) for v in apoio)
     Hmin = .8*min(H, L*.97)                                   # o quadril nunca desaba: o pé longe demais escorrega
     zmax = math.sqrt(max(1.0, (L*.99)**2 - Hmin**2))
     pes = {k: (av + max(-zmax, min(zmax, z - av)), lift, pe_, passo) for k, (z, lift, pe_, passo) in pes.items()}
     for k, v in pernas.items():
+        if livre[k] >= .5: continue
         z, lift, pe_, passo = pes[k]
         ang = v.get("pe", 0) if pe_ is None else pe_
         zr = z - av
@@ -132,11 +145,43 @@ def assentar_pes(pose, pes):
         z, lift, pe_, passo = pes[k]
         ang = v.get("pe", 0) if pe_ is None else pe_
         fle, dobra = _ik_perna(z - av, H - lift - _ext(max(0, ang) if not passo else 0))
-        v["fle"], v["dobra"], v["lev"] = fle, dobra, 0
+        w = livre[k]; c = cruas[k]
+        v["fle"] = fle + (c.get("fle", 0) - fle)*w; v["dobra"] = dobra + (c.get("dobra", 0) - dobra)*w; v["lev"] = c.get("lev", 0)*w
         if passo: v["pe"] = ang; v["solta"] = 1 if lift > 3 else 0
+        if w > .3: v["solta"] = 1
         pose[k] = v
     pose["dy"] = L - H - pose.get("pulo", 0.0)
     return pose
+
+# ------------------------------------------------------------------ MOLAS: movimento secundário (follow-through / overlap)
+class Molas:
+    """Cada canal escolhido da pose segue o seu alvo por uma mola amortecida (frequência f em Hz, amortecimento z).
+    Resultado: atraso + passa do ponto + volta (overlap e follow-through). Canal 'cabelo' extra = quanto o cabelo
+    balança (segue a rotação da cabeça com mola mais mole). Determinístico (passo fixo desde t=0)."""
+    def __init__(self, fn, canais, cabelo=(2.2, .25, 1.6), dt=1/120):
+        self.fn, self.can, self.cab, self.dt = fn, canais, cabelo, dt
+        self.hist = []; self.est = None
+    def _alvos(self, p):
+        a = {c: p.get(c, 0.0) for c in self.can}
+        a["_cab"] = p.get("cab_inc", 0.0) + p.get("inc", 0.0) + .3*p.get("giro", 0.0)
+        return a
+    def _sim(self, t):
+        while not self.hist or self.hist[-1][0] < t:
+            tt = len(self.hist)*self.dt; alvo = self._alvos(self.fn(tt))
+            if self.est is None: self.est = {c: [v, 0.0] for c, v in alvo.items()}
+            for c, v in alvo.items():
+                f, z = (self.can[c] if c in self.can else self.cab[:2])
+                w = 2*math.pi*f; x, vel = self.est[c]
+                vel += (w*w*(v - x) - 2*z*w*vel)*self.dt; x += vel*self.dt
+                self.est[c] = [x, vel]
+            self.hist.append((tt, {c: (x, v) for c, (x, v) in self.est.items()}, alvo))
+    def __call__(self, t, pose):
+        t = max(0.0, t); self._sim(t)
+        _, st, alvo = self.hist[min(len(self.hist) - 1, int(t/self.dt))]
+        pose = dict(pose)
+        for c in self.can: pose[c] = pose.get(c, 0.0) + (st[c][0] - alvo[c])
+        pose["cabelo"] = max(-12, min(12, (st["_cab"][0] - alvo["_cab"])*self.cab[2]))
+        return pose
 
 # ------------------------------------------------------------------ IK por busca (sem dependências)
 _CACHE = {}

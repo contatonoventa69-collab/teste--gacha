@@ -162,7 +162,7 @@ def corpo(kind, vista, pose, expr="neutro", T=0.0, piscar=False, **kw):
     elif vista == "lado":
         tr = _torso_lado(pv)
         kw2 = dict(kw, closed=True) if piscar else kw
-        cab = PF.cabeca(pv, kind, expr, piscar)
+        cab = PF.cabeca(pv, kind, expr, piscar, pose.get("cabelo", 0.0))
         hc = E.proj(hip_c, "lado")
         tr = f'<g transform="translate(0,{dy:.1f}) rotate({inc:.1f} {hc[0]:.1f} {QUADRIL[1]:.1f})">{tr}</g>'
         ci = pose.get("cab_inc", 0.0)

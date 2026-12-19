@@ -118,7 +118,7 @@ def _boca(p, tipo):
         return P(d, "#5A1A1A", "#2A0808", 2) + clip(d, '<path d="M282 290 L312 290 L312 299 L282 300Z" fill="#FFFFFF"/>')
     return ""
 
-def cabeca(p, kind, expr="neutro", piscar=False):
+def cabeca(p, kind, expr="neutro", piscar=False, mola=0.0):
     e = EXPR.get(expr, EXPR["neutro"])
     ska, skl, sks = p["sk"]; ca, cl, cs = p["cab"]
     o = P(CABECA, ska, skl)
@@ -135,9 +135,12 @@ def cabeca(p, kind, expr="neutro", piscar=False):
     k = uid(); cab = CABELO.get(kind, CABELO["kenzo"])
     o += (f'<defs><linearGradient id="{k}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{cs}"/>'
           f'<stop offset=".55" stop-color="{ca}"/><stop offset="1" stop-color="{cl}"/></linearGradient></defs>')
-    o += P(cab, f"url(#{k})", cl)
-    o += clip(cab, f'<path d="M140 76 Q220 56 292 100" stroke="{p["brilho"]}" stroke-width="11" fill="none" opacity=".45" stroke-linecap="round"/>'
+    cabelo = P(cab, f"url(#{k})", cl)
+    cabelo += clip(cab, f'<path d="M140 76 Q220 56 292 100" stroke="{p["brilho"]}" stroke-width="11" fill="none" opacity=".45" stroke-linecap="round"/>'
                    f'<path d="{MECHAS.get(kind, MECHAS["kenzo"])}" stroke="#000" stroke-width="1.5" fill="none" opacity=".28"/>')
+    if abs(mola) > .05:   # cabelo balança: preso no topo, as pontas (franja e nuca) atrasam
+        cabelo = f'<g transform="translate(200,70) skewX({mola:.2f}) rotate({mola*.25:.2f}) translate(-200,-70)">{cabelo}</g>'
+    o += cabelo
     o += P(ORELHA, ska, skl) + f'<path d="M185 240 Q198 248 194 264" stroke="{skl}" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
     if e.get("veia"):
         o += f'<path d="M150 150 l10 -4 l-2 10 M162 160 l8 2 l-6 6" stroke="#E04040" stroke-width="4" fill="none" stroke-linecap="round"/>'
