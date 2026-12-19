@@ -214,7 +214,7 @@ def raio_estalo(d=2.2, k=1.0, seed=9):
     zum = filtro(serra(120, d), 200, 3000, 2)*np.exp(-t/.25)*.5*am
     tr = filtro(ruido(d, seed + 3), 30, 280, 2)*np.minimum(1, t/.06)*np.exp(-t/.9)*2.8*(1 + .4*np.sin(2*np.pi*4*t))
     out += chi + zum + tr
-    out[:int(.8*SR)] += sub_drop(.8, 80, 30, .9)
+    sd = sub_drop(.8, 80, 30, .9); m = min(len(sd), n); out[:m] += sd[:m]
     return (satura(out, 1.4)*k).astype(np.float32)
 
 def eletrico(d, f=95, k=1.0, seed=10):
@@ -284,3 +284,33 @@ def ostinato(notas, d_nota, rep, k=1.0):
 def pad(freqs, d, k=1.0):
     t = t_(d); x = sum(filtro(serra(f, d) + serra(f*1.005, d), 60, 1200, 1) for f in freqs)
     return (fade(x, d*.3, d*.3)*.07*k).astype(np.float32)
+
+# ------------------------------------------------------------------ amostras reais (Freesound CC0, mina/audio/sfx)
+import os, subprocess
+_PASTA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "audio", "sfx")
+_cache = {}
+def _decod(nome):
+    if nome not in _cache:
+        p = os.path.join(_PASTA, nome if nome.endswith(".mp3") else f"fs-{nome}.mp3")
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", p, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
+        _cache[nome] = np.frombuffer(raw, np.float32).copy()
+    return _cache[nome]
+
+def ataques(x, limiar=.25, sep=.15):
+    """instantes (amostra) dos ataques: subidas da energia em 5 ms acima de limiar*pico."""
+    w = int(.005*SR); e = np.sqrt(np.convolve(x**2, np.ones(w)/w, "same")); thr = limiar*e.max()
+    acima = np.flatnonzero((e[1:] > thr) & (e[:-1] <= thr)) + 1
+    if e[0] > thr: acima = np.concatenate([[0], acima])
+    out = []
+    for i in acima:
+        if not out or i - out[-1] > sep*SR: out.append(int(i))
+    return out
+
+def amostra(nome, dur=None, qual=0, k=1.0, pre=.004, tom=1.0):
+    """recorta o 'qual'-ésimo ataque do arquivo, já alinhado: o golpe cai em t=pre. tom ≠ 1 muda a altura (reamostra)."""
+    x = _decod(nome); at = ataques(x); i0 = max(0, (at[qual % len(at)] if at else 0) - int(pre*SR))
+    y = x[i0:] if dur is None else x[i0:i0 + int(dur*SR)]
+    if tom != 1.0:
+        n = int(len(y)/tom); y = np.interp(np.linspace(0, len(y) - 1, n), np.arange(len(y)), y).astype(np.float32)
+    y = fade(y, .001, min(.08, len(y)/SR*.3)); pk = np.abs(y).max() or 1
+    return (y/pk*.9*k).astype(np.float32)

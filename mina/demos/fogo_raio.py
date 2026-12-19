@@ -407,24 +407,51 @@ def _chao():
     return o
 CHAO = _chao()
 COLUNA_X = 1720
+def _bloco(x, y, s, ang, seed, cor="#4A525C"):
+    """pedaço de pedra irregular (6 vértices) com contorno grosso e face clara."""
+    r = random.Random(seed); pts = []
+    for k in range(6):
+        a = k/6*2*math.pi + r.uniform(-.3, .3); rr = s*r.uniform(.38, .6)
+        pts.append((x + math.cos(a + math.radians(ang))*rr, y + math.sin(a + math.radians(ang))*rr*.8))
+    pp = " ".join(f"{a:.0f},{b:.0f}" for a, b in pts)
+    luz = " ".join(f"{a*.7 + x*.3 - s*.06:.0f},{b*.7 + y*.3 - s*.08:.0f}" for a, b in pts[3:] + pts[:1])
+    return f'<polygon points="{pp}" fill="{cor}" stroke="{TINTA}" stroke-width="8" stroke-linejoin="round"/><polygon points="{luz}" fill="#6A7480" opacity=".7"/>'
+
 def coluna(ta):
-    """coluna de pedra onde Bruno bate; desaba depois de 16.1."""
-    x, w, h = COLUNA_X, 170, 900
-    pedra = "#4A525C"
-    if ta < 16.1:
-        o = f'<rect x="{x:.0f}" y="{FLOOR - h:.0f}" width="{w}" height="{h}" fill="{pedra}" stroke="{TINTA}" stroke-width="10"/>'
-        o += f'<rect x="{x - 26:.0f}" y="{FLOOR - h - 50:.0f}" width="{w + 52}" height="56" fill="{pedra}" stroke="{TINTA}" stroke-width="10"/>'
-        for i in range(4): o += f'<line x1="{x + 30 + i*35:.0f}" y1="{FLOOR - h + 40:.0f}" x2="{x + 30 + i*35:.0f}" y2="{FLOOR - 20:.0f}" stroke="#3A4048" stroke-width="6"/>'
+    """coluna de pedra: Bruno bate em 16.1 → racha, a parte de cima tomba inteira e se parte ao bater no chão (16.55)."""
+    x, w, h = COLUNA_X, 170, 900; pedra = "#4A525C"; base_h = 300; topo_h = h - base_h
+    def fuste(y0, hh):
+        o = f'<rect x="{x:.0f}" y="{y0:.0f}" width="{w}" height="{hh:.0f}" fill="{pedra}" stroke="{TINTA}" stroke-width="10"/>'
+        for i in range(4): o += f'<line x1="{x + 30 + i*35:.0f}" y1="{y0 + 30:.0f}" x2="{x + 30 + i*35:.0f}" y2="{y0 + hh - 20:.0f}" stroke="#3A4048" stroke-width="6"/>'
         return o
-    d = ta - 16.1; o = ""
-    o += f'<rect x="{x:.0f}" y="{FLOOR - 300:.0f}" width="{w}" height="300" fill="{pedra}" stroke="{TINTA}" stroke-width="10"/>'
-    r = random.Random(4)
-    for i in range(7):   # blocos caindo
-        bx = x + r.uniform(-60, 200) + r.uniform(60, 260)*min(d, 1); by0 = FLOOR - 400 - i*100
-        by = min(FLOOR - 40, by0 + 1600*d*d*r.uniform(.8, 1.2)); ang = r.uniform(-1, 1)*300*min(d, .8)
-        s = r.uniform(70, 130)
-        o += f'<rect x="{bx - s/2:.0f}" y="{by - s/2:.0f}" width="{s:.0f}" height="{s*.7:.0f}" fill="{pedra}" stroke="{TINTA}" stroke-width="8" transform="rotate({ang:.0f} {bx:.0f} {by:.0f})"/>'
+    if ta < 16.1:
+        return fuste(FLOOR - h, h) + f'<rect x="{x - 26:.0f}" y="{FLOOR - h - 50:.0f}" width="{w + 52}" height="56" fill="{pedra}" stroke="{TINTA}" stroke-width="10"/>'
+    d = ta - 16.1; o = fuste(FLOOR - base_h, base_h)
+    # rachaduras na base (crescem em 0.1 s)
+    r = random.Random(31); g = clamp(d/.1)
+    for k in range(5):
+        y0 = FLOOR - base_h + 10; xx = x + 40 + k*25; pts = [(xx, y0)]
+        for _ in range(4): pts.append((pts[-1][0] + r.uniform(-30, 30), pts[-1][1] + r.uniform(30, 70)*g))
+        o += f'<polyline points="{" ".join(f"{a:.0f},{b:.0f}" for a, b in pts)}" fill="none" stroke="{TINTA}" stroke-width="7"/>'
+    T_CHAO = 16.55
+    if ta < T_CHAO:   # parte de cima tomba girando sobre a quina direita
+        ang = 95*ein(seg(ta, 16.12, T_CHAO)); px, py = x + w, FLOOR - base_h
+        topo = fuste(py - topo_h, topo_h) + f'<rect x="{x - 26:.0f}" y="{py - topo_h - 50:.0f}" width="{w + 52}" height="56" fill="{pedra}" stroke="{TINTA}" stroke-width="10"/>'
+        o += f'<g transform="rotate({ang:.1f} {px:.0f} {py:.0f})">{topo}</g>'
+        for i in range(6):   # lascas saindo do ponto do golpe
+            a = random.Random(i).uniform(-2.6, -.4); v = 900; dd = min(d, .45)
+            bx = x + 20 + math.cos(a)*v*dd; by = FLOOR - 260 + math.sin(a)*v*dd + 1800*dd*dd
+            o += _bloco(bx, by, 34, d*600*(1 if i % 2 else -1), 70 + i)
+        return o
+    # quebrou no chão: blocos espalhados que quicam e assentam
+    e = ta - T_CHAO; r = random.Random(4)
+    for i in range(10):
+        alvo = x + w + 80 + i*70 + r.uniform(-30, 30); s_ = r.uniform(70, 130)
+        v0 = r.uniform(300, 700); hq = max(0.0, v0*e - 1400*e*e)       # um quique
+        bx = mix(x + w + 100 + i*60, alvo, eout(clamp(e/.5))); by = FLOOR - s_*.32 - hq
+        o += _bloco(bx, by, s_, r.uniform(-40, 40) + 200*(1 - eout(clamp(e/.5)))*(1 if i % 2 else -1), 40 + i)
     return o
+
 def entulho(ta):
     """monte na frente de Bruno (esconde as pernas dele depois da queda)."""
     if ta < 16.15: return ""
@@ -452,7 +479,7 @@ def fundo_mundo(cam, tr, ta):
     o += cam.paral(tr, f'<g transform="translate({-40*tr:.0f},0)">{NUV1}</g>', .15)
     o += cam.paral(tr, SERRA, .3) + cam.paral(tr, f'<g transform="translate({-80*tr:.0f},0)">{NUV2}</g>', .4)
     o += cam.paral(tr, RUINAS, .65)
-    o += CHAO + coluna(ta)
+    o += CHAO + marcas_chao(ta, tr) + lajes(ta) + coluna(ta)
     if fl > 0: o += f'<rect x="-6000" y="{FLOOR}" width="12000" height="4000" fill="#BFE4FF" opacity="{.18*fl:.2f}"/>'
     return DEFS + o
 
@@ -510,8 +537,8 @@ def carga_b(ta):
     return k
 def martelo_na_mao(ta): return not (15.6 <= ta < 19.5)
 
-def boneco(kind, ta, tr, branco=False):
-    p = pose(kind, ta); f = FACE[kind]; ex = expr(kind, ta); pisc = (ta % 3.3) < .08
+def boneco(kind, ta, tr, branco=False, ta_exp=None):
+    p = pose(kind, ta); f = FACE[kind]; ex = expr(kind, ta if ta_exp is None else ta_exp); pisc = (ta % 3.3) < .08
     o = ""
     if kind == "kenzo":
         fk, pal = fogo_k(ta), pal_k(ta)
@@ -534,7 +561,10 @@ def boneco(kind, ta, tr, branco=False):
     sx = f*K*p["hip"][0]; ss = 1/(1 + p["jy"]/250)
     sombra = f'<ellipse cx="{sx:.0f}" cy="{FLOOR + 6}" rx="{110*ss:.0f}" ry="{16*ss:.0f}" fill="#000" opacity="{.4*ss:.2f}"/>'
     filt = ' filter="url(#branco)"' if branco else ""
-    return sombra + f'<g transform="translate(0,{FLOOR}) scale({f*K},{K})"{filt}>{o}</g>'
+    dx, sx_, sy_ = tremor_golpe(kind, tr), *estica(kind, ta)
+    pe = f*K*p["hip"][0]          # achata/estica a partir do chão, sob o quadril
+    return sombra + (f'<g transform="translate({pe + dx:.1f},{FLOOR}) scale({sx_:.3f},{sy_:.3f}) translate({-pe:.1f},0)">'
+                     f'<g transform="scale({f*K},{K})"{filt}>{o}</g></g>')
 
 def rastro_punho(ta, qual, pal="fogo"):
     """rastro de fogo do punho (quando ele anda rápido)."""
@@ -711,8 +741,8 @@ def macro_H(tr):
 
 # ================================================================== planos no mundo
 def mundo_plano(tr, cam, fx="", impacto=None, tela="", mb=1, frente=""):
-    ta = TEMPO(tr); branco = impacto is not None
-    ck = boneco("kenzo", ta, tr, branco); cb = boneco("bruno", ta, tr, branco)
+    ta = TEMPO(tr); branco = impacto is not None; td = ta_desenho(tr)
+    ck = boneco("kenzo", td, tr, branco, ta); cb = boneco("bruno", td, tr, branco, ta)
     rast = "" if branco else (rastro_punho(ta, 0, pal_k(ta)) + rastro_punho(ta, 1, pal_k(ta)) + rastro_martelo(ta))
     corpos = cb + ck + martelo_mundo(ta, tr) + entulho(ta) + frente
     if branco:
@@ -792,6 +822,7 @@ def cena_E(tr):
     fx += explosao((p[0], FLOOR - 20), age, .8, "raio", 2) + FX.poeira(p[0], FLOOR, ta - 7.35, n=12, s=2.0)
     for i, h in enumerate(hits[1:]):
         age = tr - rt(h); fx += explosao(martelo_w(h), age, .9, "fogo", 5 + i)
+    fx += FX.poeira(hip_w("kenzo", 8.55)[0], FLOOR, ta - 8.55, n=10, s=1.5)
     tela = luz_tela(cam, tr, punho_w(ta), "#FF8A30", 520, .14)
     if 7.35 <= ta < 7.8: tela += f'<rect width="1080" height="1920" fill="#5AD2FF" opacity="{.18*(1 - seg(ta, 7.35, 7.8)):.2f}"/>'
     imp = p if 0 <= tr - rt(7.35) < 2/30 else None
@@ -838,10 +869,11 @@ def cena_I(tr):
         if a < 16.15:   # segue Bruno voando
             hb = hip_w("bruno", a); u = eio(seg(a, 15.62, 16.0)); z = mix(.8, .62, u); return mix(0, hb[0] - 150, u), cy_chao(z) - 60, z, mix(3, -5, u)
         u = eio(seg(a, 16.15, 17.0)); z = mix(.66, .5, u); return mix(COLUNA_X - 250, 300, u), cy_chao(z) - 50, z, mix(-5, 0, u)
-    cam = Cam(fn, tremores=[(rt(15.6), 36), (rt(16.1), 40)], punch=[(rt(15.6), .35), (rt(16.1), .25)], mao=5)
+    cam = Cam(fn, tremores=[(rt(15.6), 36), (rt(16.1), 40), (rt(16.55), 28)], punch=[(rt(15.6), .35), (rt(16.1), .25)], mao=5)
     p = punho_w(15.6, 0); age = tr - rt(15.6)
     fx = explosao(p, age, 1.2, "roxo", 3) + estrela(p, age, 1.6, .3, "#E8C8FF")
     fx += fumaca(COLUNA_X + 60, FLOOR - 300, ta - 16.1, 16, 2.2, 9, 2.2) + FX.poeira(COLUNA_X, FLOOR, ta - 16.1, n=14, s=2.6, dur=1.4)
+    fx += fumaca(COLUNA_X + 600, FLOOR - 80, ta - 16.55, 14, 2.0, 19, 2.0, "#5E5A66") + FX.poeira(COLUNA_X + 600, FLOOR, ta - 16.55, n=16, s=2.8, dur=1.4)
     for i in range(10):   # fumaça da explosão anterior dissipando
         r = random.Random(i); x = r.uniform(-1400, 1400); fx += f'<circle cx="{x + 60*ta:.0f}" cy="{FLOOR - r.uniform(50, 700):.0f}" r="{r.uniform(150, 320):.0f}" fill="url(#gFu)" opacity="{.7*(1 - seg(ta, 15.2, 16.5)):.2f}"/>'
     if 15.6 <= ta < 16.1:
@@ -890,6 +922,126 @@ def cena_K(tr):
     tela += luz_tela(cam, tr, punho_w(ta), "#FF8A30", 600, .12*fogo_k(ta))
     return mundo_plano(tr, cam, fx, tela=tela, mb=2 if 19.0 < ta < 19.5 or ta > 21.0 else 1)
 
+# ================================================================== v3: sakuga, golpes, destruição, pós
+from motor import nucleo as NU
+# "em 3" (10 desenhos/s, cara de feito à mão) nas preparações; "em 1" (fluido) nos golpes
+EM3 = [(4.30, 4.95), (7.40, 7.62), (9.40, 10.9), (15.20, 15.42), (17.0, 18.25), (20.50, 20.95)]
+def ta_desenho(tr):
+    ta = TEMPO(tr)
+    for a, b in EM3:
+        if a <= ta < b: return max(a, TEMPO(math.floor(tr*30/3)*3/30))
+    return ta
+
+# acertos: (tempo da animação, quem apanha, força 0..1)
+GOLPES = [(5.12, "bruno", .5), (5.36, "bruno", .5), (5.62, "bruno", .6), (6.15, "kenzo", .9), (7.35, "", .8),
+          (8.15, "bruno", .5), (8.40, "bruno", .5), (10.0, "", .6), (11.0, "", .6), (14.0, "", 1.0), (15.6, "bruno", 1.0),
+          (16.1, "bruno", .8), (19.8, "", .8), (20.45, "", .5)]
+NEGATIVO = (7.35, 15.6)            # os dois maiores: quadros invertidos alternados
+def tremor_golpe(kind, tr):
+    """quem apanha vibra durante o congelamento (hit-stop)."""
+    for h, quem, k in GOLPES:
+        age = tr - rt(h)
+        if quem == kind and 0 <= age < .2: return 14*k*(1 - age/.2)*(1 if int(age*30) % 2 else -1)
+    return 0.0
+def estica(kind, ta):
+    """achata no pouso e na carga, estica no salto (squash & stretch); volume preservado."""
+    q = 0.0
+    if kind == "kenzo":
+        q += .10*math.sin(math.pi*seg(ta, 7.50, 7.62)) - .14*math.sin(math.pi*seg(ta, 7.62, 7.80))   # agacha → estica
+        q += .14*math.sin(math.pi*seg(ta, 8.55, 8.80)) + .06*math.sin(math.pi*seg(ta, 15.42, 15.6))
+    else:
+        q += .12*math.sin(math.pi*seg(ta, 7.35, 7.55)) + .16*math.sin(math.pi*seg(ta, 16.18, 16.45))
+    return 1 + q*.6, 1 - q
+
+# ---- chão destrutível: crateras e rachaduras que ficam (com brasa/energia esfriando)
+MARCAS = [(6.15, lambda: mundo("kenzo", pose("kenzo", 6.15)["feet"][1])[0], .5, "fogo", False),
+          (7.35, lambda: martelo_w(7.35)[0], 1.0, "raio", True),
+          (8.55, lambda: hip_w("kenzo", 8.55)[0], .6, "fogo", False),
+          (11.0, lambda: ponto_m(11.2), .7, "fogo", False),
+          (14.0, lambda: ponto_m(14.0), 1.6, "roxo", True),
+          (16.1, lambda: COLUNA_X + 85, .9, "raio", False)]
+_MX = {}
+def marcas_chao(ta, tr):
+    o = ""
+    for n, (t0, fx_, s_, pal, cratera) in enumerate(MARCAS):
+        if ta < t0: continue
+        if n not in _MX: _MX[n] = fx_()
+        x = _MX[n]; g = eout(clamp((ta - t0)/.15)); calor = clamp(1 - (ta - t0)/2.2); r = random.Random(100 + n)
+        if cratera:
+            rx, ry = 230*s_*g, 34*s_*g
+            o += f'<ellipse cx="{x:.0f}" cy="{FLOOR + 22:.0f}" rx="{rx:.0f}" ry="{ry:.0f}" fill="#12161C" stroke="{TINTA}" stroke-width="8"/>'
+            o += f'<path d="M{x - rx:.0f} {FLOOR + 22:.0f} A{rx:.0f} {ry:.0f} 0 0 0 {x + rx:.0f} {FLOOR + 22:.0f}" fill="none" stroke="#6A7480" stroke-width="8"/>'
+            if calor > 0: o += f'<ellipse cx="{x:.0f}" cy="{FLOOR + 24:.0f}" rx="{rx*.7:.0f}" ry="{ry*.55:.0f}" fill="{PAL[pal][1]}" opacity="{.8*calor:.2f}"/>'
+            for k in range(8):    # pedras da borda
+                a = k/8*math.pi; bx = x + math.cos(a)*rx*1.05; by = FLOOR + 22 - math.sin(a)*ry*.4 - 6
+                o += _bloco(bx, by, (26 + 12*(k % 3))*s_*g, k*40, 200 + n*10 + k)
+        for k in range(7):        # rachaduras radiando pelo chão
+            lado = 1 if k % 2 else -1; L = r.uniform(160, 420)*s_*g; pts = [(x, FLOOR + 14)]
+            for st in range(5):
+                pts.append((pts[-1][0] + lado*L/5*r.uniform(.6, 1.3), pts[-1][1] + r.uniform(-6, 26)))
+            pp = " ".join(f"{a:.0f},{b:.0f}" for a, b in pts)
+            o += f'<polyline points="{pp}" fill="none" stroke="{TINTA}" stroke-width="{9*s_:.1f}" stroke-linejoin="round"/>'
+            if calor > 0: o += f'<polyline points="{pp}" fill="none" stroke="{PAL[pal][2]}" stroke-width="{3.5*s_:.1f}" opacity="{calor:.2f}" stroke-linejoin="round"/>'
+    return o
+
+def lajes(ta):
+    """lajes do chão saltam quando o raio corre pelo solo (7.35–7.85)."""
+    if not 7.35 <= ta < 9.2: return ""
+    x0 = martelo_w(7.35)[0]; o = ""; r = random.Random(77)
+    for i in range(9):
+        x = x0 - 120 - i*150; t_pass = 7.35 + .5*clamp((x0 - x)/(x0 + 1500))
+        e = ta - t_pass
+        if e < 0: continue
+        h = max(0.0, 900*e - 2600*e*e); ang = r.uniform(-1, 1)*min(e, .35)*260
+        s_ = r.uniform(70, 120); y = FLOOR + 10 - h
+        o += (f'<g transform="rotate({ang:.0f} {x:.0f} {y:.0f})"><rect x="{x - s_/2:.0f}" y="{y - s_*.18:.0f}" width="{s_:.0f}" height="{s_*.36:.0f}" '
+              f'fill="#2E3640" stroke="{TINTA}" stroke-width="7"/><rect x="{x - s_/2 + 6:.0f}" y="{y - s_*.18 + 4:.0f}" width="{s_ - 12:.0f}" height="6" fill="#56626E"/></g>')
+        if h <= 0 and e > .1: continue
+    return o
+
+# ---- pós-processo: separação de cores, negativo, calor tremendo
+def _desloca(img, s):
+    if s <= 0: return img
+    out = img.copy(); out[:, :, 0] = np.roll(img[:, :, 0], s, 1); out[:, :, 2] = np.roll(img[:, :, 2], -s, 1); return out
+def _calor(img, tr, amp):
+    h, w = img.shape[:2]; y = np.arange(h)
+    peso = np.clip(np.sin(np.pi*y/h)*1.4, 0, 1)
+    sh = (amp*NU.ESC*peso*np.sin(y*.045/NU.ESC + tr*23)*np.sin(y*.011/NU.ESC - tr*7)).astype(int)
+    idx = (np.arange(w)[None, :] - sh[:, None]) % w
+    return img[y[:, None], idx]
+def calor_k(ta):
+    return max(.6*seg(ta, 1.0, 1.2)*(ta < 1.6), .8*seg(ta, 9.4, 10.0)*(ta < 11.0), 1.0*(11.0 <= ta < 14.0), .5*(20.45 <= ta < 21.5))
+def pos_fx(tr):
+    ta = TEMPO(tr)
+    def f(img):
+        k = calor_k(ta)
+        if k > 0: img = _calor(img, tr, 3.0*k)
+        for h, _, forca in GOLPES:
+            age = tr - rt(h)
+            if 0 <= age < 4/30:
+                img = _desloca(img, int(round(16*forca*NU.ESC*(1 - age*30/4))) + 1)
+                if h in NEGATIVO and int(age*30) == 1: img = 1 - img
+        return img
+    return f
+
+def plano_v3(tr):
+    p = plano(tr); p["pos"] = pos_fx(tr); return p
+
+# ---- gancho de trailer: 3 cortes de 9 quadros + 6 quadros de preto, depois a história
+GANCHO = [rt(6.15) + 1/30, rt(12.3), rt(15.6) + 4/30]
+OFF = 1.1
+def gancho(T):
+    if T >= .9:
+        p = plano(rt(3.0)); p["pos"] = lambda img: img*0; return p
+    i = min(2, int(T/.3)); lt = T - i*.3; t0 = GANCHO[i]
+    p = plano(t0 + lt*.5)               # um pouco lento, cada corte "respira"
+    z = 1.0 + .05*lt/.3 + .06*(i == 2); base = pos_fx(t0 + lt*.5)
+    def f(img, z=z):
+        img = base(img); h, w = img.shape[:2]; ch, cw = int(h/z), int(w/z); y0, x0 = (h - ch)//2, (w - cw)//2
+        yi = (y0 + np.arange(h)*ch/h).astype(int); xi = (x0 + np.arange(w)*cw/w).astype(int)
+        return img[yi[:, None], xi]
+    p["pos"] = f; return p
+
 CENAS = [(0.0, macro_A), (1.6, macro_B), (3.0, cena_C), (4.6, cena_D), (7.0, cena_E), (9.2, cena_F), (11.0, cena_G),
          (14.0, macro_H), (15.2, cena_I), (17.0, cena_J), (19.0, cena_K)]
 def plano(tr):
@@ -907,19 +1059,35 @@ class LegSobe(LG.Legendas):
                 dy = int(round(16*(1 - eout((t - t0)/.28))))
                 if dy: out = np.roll(out, dy, axis=0)
         return out
-LEG = LegSobe([(rt(.3), rt(1.55), "Um roubou o fogo do *vulcão*."),
-               (rt(1.7), rt(2.95), "O outro domou a *tempestade*."),
-               (rt(11.3), rt(13.7), "Fogo contra *raio*."),
-               (rt(17.3), rt(18.5), "Achou que tinha *vencido*."),
-               (rt(20.0), DUR - .05, "Isso foi só o *primeiro* round.")])
-FILME = R.Filme([(DUR, plano)], legendas=LEG)
+LEG = LegSobe([(OFF + rt(.3), OFF + rt(1.55), "Um roubou o fogo do *vulcão*."),
+               (OFF + rt(1.7), OFF + rt(2.95), "O outro domou a *tempestade*."),
+               (OFF + rt(11.3), OFF + rt(13.7), "Fogo contra *raio*."),
+               (OFF + rt(17.3), OFF + rt(18.5), "Achou que tinha *vencido*."),
+               (OFF + rt(20.0), OFF + DUR - .05, "Isso foi só o *primeiro* round.")])
+FILME = R.Filme([(OFF, gancho), (DUR, plano_v3)], legendas=LEG)
 
 # ================================================================== som 2 (estéreo, em camadas)
 def som(saida):
     from motor.som2 import (Mix2, gravar, impacto, whoosh, fogo_sopro, fogo_lp, bola_fogo, explosao as expl, raio_estalo,
                             eletrico, trovao, chuva, riser, reverso, silencio_tinido, taiko, caixa, metal, ostinato, pad,
                             click, sub_drop)
-    M = Mix2(DUR, rev_dec=2.4); KZ, BR = -.4, .4      # Kenzo à esquerda, Bruno à direita
+    from motor.som2 import amostra
+    M = Mix2(DUR + OFF, rev_dec=2.4); KZ, BR = -.4, .4      # Kenzo à esquerda, Bruno à direita
+    _add = M.add; M.add = lambda t, *a, **kw: _add(t + OFF, *a, **kw)   # a história começa depois do gancho
+    # camadas reais (Freesound CC0, mina/audio/sfx) somadas à síntese: gravação = textura, síntese = peso
+    def junta(*xs):
+        n = max(len(x) for x in xs); o = np.zeros(n, np.float32)
+        for x in xs: o[:len(x)] += x
+        return o
+    _fs, _sp, _ex, _bf, _rs, _tv = fogo_sopro, bola_fogo, expl, raio_estalo, trovao, impacto
+    FOGO = ("260555", "244926", "412558"); SOCO = ("348246", "535362", "770176"); EXPL = ("568877", "621003", "336011")
+    fogo_sopro = lambda d=.8, k=1.0, seed=5: junta(_fs(d, k*.55, seed), amostra(FOGO[seed % 3], d + .5, 0, k*.9))
+    bola_fogo = lambda d=.6, k=1.0: junta(_sp(d, k*.5), amostra("530355", None, 0, k*.8), amostra("412558", d + .3, 0, k*.5))
+    expl = lambda d=2.4, k=1.0, seed=8: junta(_ex(d, k*.6, seed), amostra(EXPL[seed % 3], d, 0, k*.95))
+    raio_estalo = lambda d=2.2, k=1.0, seed=9: junta(_bf(d, k*.55, seed), amostra("195439", d, seed % 3, k*.9), amostra(("512471", "136542")[seed % 2], None, 0, k*.6))
+    trovao = lambda d=4.0, k=1.0, seed=12: junta(_rs(d, k*.6, seed), amostra("475094", d, 0, k*.7))
+    impacto = lambda k=1.0, peso=1.0, seed=None: junta(_tv(k*.6, peso, seed), amostra(SOCO[(seed or 0) % 3], .9, (seed or 0) % 6 if (seed or 0) % 3 == 1 else 0, k*.95))
+    desmorona = lambda k=1.0, q=0: junta(amostra("391919", None, 0, k), amostra("262118", None, 0, k*.7, tom=.8))
     def golpe(t, k=1.0, pan=0.0, peso=1.0, s=None): M.add(t, impacto(k, peso, s), 1.0, pan=pan, largura=.3, rev=.18, chave=True)
     # ambiente: chuva larga + trovões distantes
     M.add(0, chuva(DUR), .55, largura=1, rev=0, pista="amb")
@@ -966,11 +1134,16 @@ def som(saida):
     M.add(rt(14.0) - .35, reverso(.35, 1.2), .9, largura=1)
     M.add(rt(14.0), expl(3.0, 1.6, 42), 1.2, largura=1, rev=.45, chave=True); M.add(rt(14.0), raio_estalo(2.0, .8, 43), .7, largura=1)
     M.add(rt(14.0) + .5, silencio_tinido(1.6), 1.0)
+    M.add(rt(14.15), desmorona(.9), .8, largura=1, rev=.35)                     # pedras do choque despencando
+    M.add(rt(6.15), amostra("262118", None, 0, .7), .6, pan=KZ*.5, rev=.25)        # chão racha sob o golpe
+    M.add(rt(7.35), amostra("391919", 1.6, 2, .6), .5, pan=BR*.3, rev=.25)
     # H/I: manopla roxa, soco no Bruno, coluna desaba
     M.add(rt(14.4), eletrico(.8, 180, .8), .5, largura=.6); M.add(rt(14.75), fogo_sopro(.7, 1.0, 44), .8, largura=.8)
     M.add(rt(15.4), whoosh(.35, 1.3, 300, 5000), .9, pan=KZ*.5, largura=.6)
     golpe(rt(15.6), 1.4, BR*.4, 1.6, 45); M.add(rt(15.6), expl(2.0, 1.2, 46), 1.0, pan=BR*.4, largura=1, rev=.4)
     M.add(rt(16.1), expl(2.4, 1.0, 47), 1.0, pan=BR*.7, largura=1, rev=.45, chave=True)
+    M.add(rt(16.1), desmorona(1.0), 1.0, pan=BR*.7, largura=1, rev=.45)          # coluna desaba
+    M.add(rt(16.6), amostra("391919", None, 3, .8, tom=.7), .8, pan=BR*.8, largura=.8, rev=.5)
     for i in range(10): M.add(rt(16.15) + i*.085, click(.6, 60 + i), .7, pan=BR*.7 + .1*np.sin(i))
     # J/K: calmaria, martelo treme e volta, carga final
     M.add(rt(18.3), eletrico(1.2, 60, .8), .6, pan=BR, largura=.4)
@@ -993,6 +1166,10 @@ def som(saida):
     for t0, f in ((rt(3.0), 146.8), (rt(6.15), 174.6), (rt(11.0), 146.8), (rt(19.5), 220.0), (rt(20.45), 293.7)):
         M.add(t0, metal(f, .9), .5, largura=.8, rev=.35, pista="mus")
     M.add(rt(17.0), pad([73.4, 110, 146.8, 174.6], rt(19.0) - rt(17.0)), .7, largura=1, rev=.5, pista="mus")
+    # gancho: três golpes secos nos cortes, depois silêncio no preto
+    _add(0.0, impacto(1.0, 1.2, 1), 1.0, pan=-.2, chave=True); _add(0.0, raio_estalo(.3, .8, 3), .7, largura=.8)
+    _add(.3, fogo_sopro(.3, 1.0, 2), .9, largura=1); _add(.3, eletrico(.3, 140, 1.0), .6, largura=1)
+    _add(.6, impacto(1.2, 1.5, 2), 1.1, pan=.2, chave=True); _add(.6, expl(.3, .9, 46), .9, largura=1)
     gravar(saida, M.final())
 
 if __name__ == "__main__":

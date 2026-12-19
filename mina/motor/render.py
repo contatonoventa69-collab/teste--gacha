@@ -50,6 +50,7 @@ def quadro(plano_fn, t, seed=0, legenda=None, tg=None):
     if p.get("bloom", .25): img = LZ.bloom(img, k=p.get("bloom", .25))
     img = LZ.grade(img, p.get("grade", "neutro"))
     img = LZ.vinheta(img, p.get("vinheta", .22))
+    if p.get("pos"): img = p["pos"](img)      # pós-processo do filme (separação de cor, negativo, calor, zoom)
     img = LZ.grao(img, seed, p.get("grao", .03))
     if legenda is not None:
         lg = legenda(t if tg is None else tg)
