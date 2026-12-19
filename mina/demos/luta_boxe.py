@@ -155,10 +155,12 @@ def rastros(ta):
     return o
 
 # ------------------------------------------------------------------ plano único
-EXP_K = [(0, "determinado"), (.88, "furioso"), (2.2, "choque"), (2.4, "irritado"), (2.75, "furioso"), (3.05, "determinado"),
-         (3.95, "serio"), (4.78, "furioso"), (5.4, "furioso"), (5.9, "determinado"), (6.45, "sorrindo")]
-EXP_B = [(0, "serio"), (.95, "determinado"), (2.0, "furioso"), (2.9, "nocaute"), (3.55, "irritado"), (3.9, "furioso"),
-         (4.93, "surpreso"), (5.36, "nocaute")]
+EXP_K = [(0, "determinado"), (.88, "furioso"), (1.68, "grito"), (1.9, "determinado"), (2.2, "dor"), (2.42, "irritado"),
+         (2.75, "furioso"), (2.86, "grito"), (3.05, "determinado"), (3.95, "serio"), (4.2, "surpreso"), (4.5, "irritado"),
+         (4.78, "furioso"), (5.1, "grito"), (5.9, "cansada"), (6.45, "feliz")]
+EXP_B = [(0, "serio"), (.95, "determinado"), (1.32, "surpreso"), (1.6, "irritado"), (2.0, "furioso"), (2.1, "grito"),
+         (2.4, "furioso"), (2.9, "dor"), (3.3, "nocaute"), (3.55, "cansada"), (3.9, "furioso"), (4.2, "grito"),
+         (4.6, "chocado"), (4.93, "dor"), (5.14, "choque"), (5.36, "nocaute")]
 def expr(lst, ta):
     e = lst[0][1]
     for t0, n in lst:

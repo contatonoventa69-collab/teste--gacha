@@ -159,9 +159,10 @@ def smear(ta, quem):
     if v < 900: return ""
     return CO.faixa(ls[:4], None, "#EEF4FF", min(.38, (v - 900)/2600))
 
-EXP_K = [(0, "determinado"), (.74, "furioso"), (1.24, "irritado"), (1.62, "determinado"), (2.38, "surpreso"), (2.8, "furioso"),
-         (4.2, "determinado"), (5.25, "sorrindo")]
-EXP_B = [(0, "serio"), (1.0, "furioso"), (2.0, "determinado"), (2.6, "furioso"), (3.6, "irritado"), (3.9, "chocado"), (4.6, "cansada")]
+EXP_K = [(0, "determinado"), (.74, "grito"), (1.0, "surpreso"), (1.24, "irritado"), (1.62, "determinado"), (2.38, "panico"),
+         (2.8, "furioso"), (3.12, "grito"), (3.6, "furioso"), (3.8, "grito"), (4.2, "determinado"), (5.25, "feliz")]
+EXP_B = [(0, "serio"), (.9, "surpreso"), (1.0, "grito"), (1.3, "furioso"), (2.0, "determinado"), (2.5, "grito"),
+         (2.85, "surpreso"), (3.1, "irritado"), (3.4, "grito"), (3.7, "irritado"), (3.86, "choque"), (4.25, "panico"), (4.8, "cansada")]
 def expr(lst, ta):
     e = lst[0][1]
     for t0, n in lst:
