@@ -198,7 +198,7 @@ def braco(chain, vista, pal, forma="relaxada", manga=1.0, larg=24):
 def chain_lado(chain):
     return "e" if chain[0][0] > 0 else "d"
 
-def perna(chain, vista, pal, larg=44, pe_ang=0.0):
+def perna(chain, vista, pal, larg=44, pe_ang=0.0, solto=False):
     """perna (calça) + tênis. Devolve (profundidade, svg, ponto_do_tornozelo_tela)."""
     H, K, A, v, b = chain
     ps = [proj(p, vista) for p in (H, K, A)]
@@ -208,22 +208,41 @@ def perna(chain, vista, pal, larg=44, pe_ang=0.0):
     f3 = _rodr((0, 0, 1), (1, 0, 0), 0)
     fp = proj(f3, vista); fx = fp[0]-CX; fz = fp[2]
     ax, ay = pts[2]
-    ta, tl, ts = pal["tenis"]
-    def P(d, f=ta): return f'<path d="{d}" fill="{f}" stroke="{tl}" stroke-width="{LW}" stroke-linejoin="round"/>'
-    if abs(fx) > .5:   # perfil
-        sx = 1 if fx > 0 else -1
-        t = "M-20 -8 C-6 -12 10 -9 18 -3 C34 6 54 14 56 30 C57 41 50 46 38 46 L-16 46 C-30 46 -34 38 -32 26 C-31 10 -29 -4 -20 -8Z"
-        g = P(t) + f'<path d="M-31 33 Q12 37 55 33" stroke="{tl}" stroke-width="2" fill="none" opacity=".6"/>' + \
-            f'<path d="M-4 4 L18 8 M0 12 L24 16" stroke="{tl}" stroke-width="1.6" opacity=".7"/>'
-        o += f'<g transform="translate({ax:.1f},{ay:.1f}) rotate({sx*pe_ang:.1f}) scale({sx},1)">{g}</g>'
-    elif fz > 0:      # bico para a câmera
-        g = (P("M-18 -6 C-26 6 -27 26 -21 37 Q0 47 21 37 C27 26 26 6 18 -6 Q0 -12 -18 -6Z") +
-             P("M-23 30 Q0 41 23 30 C24 34 23 37 21 39 Q0 49 -21 39 C-23 37 -24 34 -23 30Z", ts) +
-             f'<path d="M-8 8 L8 8 M-8 15 L8 15" stroke="{tl}" stroke-width="1.6" opacity=".7"/>')
-        o += f'<g transform="translate({ax:.1f},{ay:.1f})">{g}</g>'
-    else:             # calcanhar (de costas)
-        g = P("M-17 -4 C-24 10 -24 30 -19 40 Q0 48 19 40 C24 30 24 10 17 -4 Q0 -10 -17 -4Z") + \
-            f'<path d="M-21 33 Q0 40 21 33" stroke="{tl}" stroke-width="2" fill="none"/><rect x="-6" y="4" width="12" height="16" rx="6" fill="{ts}"/>'
-        o += f'<g transform="translate({ax:.1f},{ay:.1f})">{g}</g>'
+    o += tenis(vista, fx, fz, ax, ay, pal["tenis"], pe_ang, solto)
     prof = (ps[1][2] + ps[2][2])/2
     return prof, o, (ax, ay)
+
+
+# ------------------------------------------------------------------ tênis (redesenhado: arredondado, biqueira, sola com ‘rocker’)
+def tenis(vista, fx, fz, ax, ay, cores, pe_ang=0.0, solto=False):
+    ta, tl, ts = cores
+    def P(d, f=ta, w=LW): return f'<path d="{d}" fill="{f}" stroke="{tl}" stroke-width="{w}" stroke-linejoin="round"/>'
+    if abs(fx) > .5:   # perfil
+        sx = 1 if fx > 0 else -1
+        cab = ("M-24 -12 C-12 -18 6 -16 14 -10 C24 -2 38 6 48 13 C58 20 62 30 59 38 "
+               "L-26 38 C-34 38 -37 28 -35 16 C-34 4 -31 -6 -24 -12Z")
+        sola = "M-36 32 C-10 35 30 35 61 31 C62 40 57 47 47 47 L-27 47 C-35 47 -38 41 -36 32Z"
+        g = P(cab) + P(sola, ts)
+        g += f'<path d="M34 8 C44 12 54 20 58 30" stroke="{tl}" stroke-width="1.6" fill="none" opacity=".55"/>'           # biqueira
+        g += f'<path d="M2 -6 L12 2 M8 -9 L18 -1 M14 -11 L24 -4" stroke="{tl}" stroke-width="2" stroke-linecap="round" opacity=".7"/>'   # cadarço
+        g += f'<ellipse cx="-10" cy="-12" rx="14" ry="4" fill="#3A3E48" opacity=".75"/>'                             # boca do tênis
+        g += f'<path d="M-30 20 Q-20 14 -12 22" stroke="{tl}" stroke-width="1.6" fill="none" opacity=".5"/>'
+        # girar no tornozelo por pe_ang leva a bola do pé exatamente a 47+ext abaixo dele,
+        # e o assentar já ergueu o tornozelo em ext: a ponta fica no chão e o calcanhar sobe.
+        ang = pe_ang if not solto else max(pe_ang, 18)      # no ar, a ponta aponta um pouco para baixo
+        tr = f"translate({ax:.1f},{ay:.1f}) scale({sx},1) rotate({ang:.1f})"
+        return f'<g transform="{tr}">{g}</g>'
+    a_ = math.radians(max(0.0, pe_ang)) if not solto else 0.0
+    ext = 47*math.cos(a_) + 38*math.sin(a_) - 47          # calcanhar alto: o tênis desce até o chão
+    ay += ext
+    if fz > 0:      # bico para a câmera
+        g = (P("M-19 -8 C-27 4 -28 24 -22 36 Q0 46 22 36 C28 24 27 4 19 -8 Q0 -14 -19 -8Z") +
+             P("M-24 30 Q0 42 24 30 C25 35 24 39 21 41 Q0 50 -21 41 C-24 39 -25 35 -24 30Z", ts) +
+             f'<path d="M-9 4 L9 4 M-9 11 L9 11 M-8 18 L8 18" stroke="{tl}" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>'
+             f'<path d="M-14 24 Q0 30 14 24" stroke="{tl}" stroke-width="1.4" fill="none" opacity=".5"/>')
+        return f'<g transform="translate({ax:.1f},{ay:.1f})">{g}</g>'
+    g = (P("M-18 -6 C-25 8 -25 28 -20 40 Q0 48 20 40 C25 28 25 8 18 -6 Q0 -12 -18 -6Z") +
+         P("M-22 32 Q0 41 22 32 C23 37 22 41 19 43 Q0 50 -19 43 C-22 41 -23 37 -22 32Z", ts) +
+         f'<rect x="-6" y="4" width="12" height="16" rx="6" fill="{ts}"/>')
+    return f'<g transform="translate({ax:.1f},{ay:.1f})">{g}</g>'
+

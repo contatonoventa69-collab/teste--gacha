@@ -7,10 +7,10 @@ from .poses_boxe import P
 
 D = 470
 LIVRE = dict(lev=34, fle=-34, dobra=70, tor=10, mao="aberta")              # braço livre atrás (equilíbrio)
-PERNAS = dict(pd=dict(fle=-24, dobra=30, pe=22), pe=dict(fle=24, dobra=30))
+PERNAS = dict(pd=dict(fle=-28, dobra=42, pe=24), pe=dict(fle=26, dobra=44))
 def A(ang, lat=0.0): return dict(mao="d", ang=ang, lat=lat)
 
-GUARDA = P(PERNAS, giro=-24, inc=4, e=LIVRE, d=dict(lev=10, fle=52, dobra=48, tor=10, mao="punho"), arma=A(22))
+GUARDA = P(PERNAS, giro=-24, inc=8, cab_inc=4, e=LIVRE, d=dict(lev=10, fle=52, dobra=48, tor=10, mao="punho"), arma=A(22))
 ESTOCADA_ANT = P(GUARDA, giro=-30, inc=0, d=dict(lev=8, fle=40, dobra=90, tor=10, mao="punho"), arma=A(8))
 ESTOCADA = P(GUARDA, giro=20, inc=12, d=dict(lev=4, fle=86, dobra=2, tor=0, mao="punho"), arma=A(0),
              pe=dict(fle=56, dobra=64, pe=-6), pd=dict(fle=-40, dobra=2, pe=30), e=dict(lev=20, fle=-60, dobra=10, mao="aberta"))

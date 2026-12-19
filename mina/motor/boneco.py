@@ -11,6 +11,7 @@ import math, sys, re as _re
 from . import nucleo as N, esqueleto as E
 import chars as CH
 import vistas as VS
+import perfil as PF
 
 # ------------------------------------------------------------------ gancho: separar partes da arte de frente
 MODO = [None]
@@ -134,6 +135,7 @@ def _pt_rot(p, c, ang):
     return (c[0]+x*math.cos(a)-y*math.sin(a), c[1]+x*math.sin(a)+y*math.cos(a))
 
 def corpo(kind, vista, pose, expr="neutro", T=0.0, piscar=False, **kw):
+    if vista != "lado": expr = PF.NOME_FRENTE.get(expr, expr)
     """svg no espaço local (pés em 200,806) + defs + pontos úteis (mãos)."""
     pv = VS.PAL[kind]; pal = PAL[kind]
     giro = pose.get("giro", 0.0); inc = pose.get("inc", 0.0); dy = pose.get("dy", 0.0)
@@ -144,7 +146,7 @@ def corpo(kind, vista, pose, expr="neutro", T=0.0, piscar=False, **kw):
         a = dict(DEF_PERNA); a.update(pose.get(chave, {}))
         H = (lado*QUADRIL[0], QUADRIL[1] + dy, 0.0)
         ch = E.membro(H, *L_PERNA, a["lev"], a["fle"], a["dobra"], 0, lado, "tras")
-        pr, svg, _ = E.perna(ch, vista, pal, pal.get("larg_perna", 44), a.get("pe", 0))
+        pr, svg, _ = E.perna(ch, vista, pal, pal.get("larg_perna", 44), a.get("pe", 0), a.get("solta", 0) > .05 or pose.get("pulo", 0) > 0)
         itens.append((-40 + pr*.1, svg))
     # ----- tronco + cabeça (com inclinação no lado; o resto acompanha pelos pontos 3D)
     def inclina(p):
@@ -160,8 +162,7 @@ def corpo(kind, vista, pose, expr="neutro", T=0.0, piscar=False, **kw):
     elif vista == "lado":
         tr = _torso_lado(pv)
         kw2 = dict(kw, closed=True) if piscar else kw
-        _parte_frente(kind, "rosto", expr, **kw2); r = ROSTO[0]
-        cab = VS.cabeca_lado(pv, expr, piscar, olho=r["olho"], boca=r["boca"])
+        cab = PF.cabeca(pv, kind, expr, piscar)
         hc = E.proj(hip_c, "lado")
         tr = f'<g transform="translate(0,{dy:.1f}) rotate({inc:.1f} {hc[0]:.1f} {QUADRIL[1]:.1f})">{tr}</g>'
         ci = pose.get("cab_inc", 0.0)

@@ -20,8 +20,9 @@ def soco(p, chave, alvo, cot=None, est_max=.8, mao="punho"):
     p = dict(p); p[chave] = CO.ik(lado, alvo, corpo, base=p.get(chave), cotovelo=cot, est_max=est_max, mao=mao)
     return p
 
-PERNAS = dict(pd=dict(fle=-16, dobra=26, pe=18), pe=dict(fle=17, dobra=24))
-G = P(AC.GUARDA, **PERNAS)
+PERNAS = dict(pd=dict(fle=-20, dobra=40, pe=22), pe=dict(fle=20, dobra=38))
+# postura: joelhos flexionados, tronco um pouco à frente, queixo recolhido
+G = P(AC.GUARDA, inc=8, cab_inc=6, **PERNAS)
 G.pop("pulo", None)
 G_BAIXA = P(G, pd=dict(fle=-18, dobra=44, pe=22), pe=dict(fle=22, dobra=44), inc=10)           # carregando (joelhos)
 

@@ -13,18 +13,48 @@ import math
 from . import boneco as BN, esqueleto as E, acoes as AC
 from .nucleo import seg, clamp
 
-# ------------------------------------------------------------------ pés no chão
-def _alt(p):
+# ------------------------------------------------------------------ pés no chão (plantados de verdade)
+BOLA = (38.0, 47.0)          # ponta do pé (bola) em relação ao tornozelo, com o pé chato
+def _ext(pe):
+    """quanto o tornozelo sobe quando o calcanhar levanta girando na bola do pé."""
+    a = math.radians(max(0.0, pe))
+    return BOLA[1]*math.cos(a) + BOLA[0]*math.sin(a) - BOLA[1]
+
+def _tornozelo(p):
     L1, L2 = BN.L_PERNA
     a = math.radians(p.get("fle", 0)); b = math.radians(p.get("fle", 0) - p.get("dobra", 0))
-    return (L1*math.cos(a) + L2*math.cos(b))*math.cos(math.radians(p.get("lev", 0)))
+    c = math.cos(math.radians(p.get("lev", 0)))
+    return (L1*math.sin(a) + L2*math.sin(b)), (L1*math.cos(a) + L2*math.cos(b))*c
+
+def _ik_perna(z, y):
+    L1, L2 = BN.L_PERNA
+    d = min(math.hypot(z, y), (L1 + L2)*.999)
+    dobra = math.degrees(math.acos(max(-1, min(1, (d*d - L1*L1 - L2*L2)/(2*L1*L2)))))
+    phi = math.degrees(math.atan2(z, y))
+    beta = math.degrees(math.acos(max(-1, min(1, (L1*L1 + d*d - L2*L2)/(2*L1*d)))))
+    return phi + beta, dobra
 
 def assentar(pose):
-    """quadril na altura certa para o pé mais baixo tocar o chão (+ ‘pulo’ = altura extra)."""
+    """quadril na altura certa e os DOIS pés plantados no chão (o que não está levantado num passo).
+    Pé com calcanhar alto (pe > 0) gira na bola do pé: a ponta continua no chão."""
     L = sum(BN.L_PERNA)
-    pd, pe = pose.get("pd", {}), pose.get("pe", {})
     pose = dict(pose)
-    pose["dy"] = L - max(_alt(pd), _alt(pe)) - pose.get("pulo", 0.0)
+    pernas = {k: dict(pose.get(k, {})) for k in ("pd", "pe")}
+    no_ar = pose.get("pulo", 0) > 0
+    alt = {k: _tornozelo(v)[1] + _ext(v.get("pe", 0)) for k, v in pernas.items()}
+    H = max(alt.values())                                        # altura do quadril pelo pé de apoio
+    if not no_ar:
+        for k, v in pernas.items():                              # alcance dos pés plantados limita a altura
+            if v.get("solta", 0) > .05: continue
+            z = _tornozelo(v)[0]
+            H = min(H, math.sqrt(max(1.0, (L*.995)**2 - z*z)) + _ext(v.get("pe", 0)))
+        for k, v in pernas.items():
+            if v.get("solta", 0) > .05: continue
+            z = _tornozelo(v)[0]
+            fle, dobra = _ik_perna(z, H - _ext(v.get("pe", 0)))
+            v["fle"], v["dobra"], v["lev"] = fle, dobra, 0
+            pose[k] = v
+    pose["dy"] = L - H - pose.get("pulo", 0.0)
     return pose
 
 # ------------------------------------------------------------------ IK por busca (sem dependências)

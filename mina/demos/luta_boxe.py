@@ -76,7 +76,7 @@ def trilha(t, passos):
         if 0 < u < 1:   # perna da frente sai primeiro quando avança; a de trás quando recua
             p1, p2 = ("pe", "pd") if dist > 0 else ("pd", "pe")
             a = math.sin(min(1, u*2)*math.pi)*(u < .5); b = math.sin(max(0, u*2 - 1)*math.pi)*(u >= .5)
-            sob = {p1: dict(dobra=30*a, fle=6*a), p2: dict(dobra=30*b, fle=-4*b)}
+            sob = {p1: dict(dobra=34*a, fle=8*a, solta=a), p2: dict(dobra=34*b, fle=-4*b, solta=b)}
     return x, sob
 
 def quique(t, fase=0.0, k=1.0):
