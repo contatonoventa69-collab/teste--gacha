@@ -81,7 +81,7 @@ def trilha(t, passos):
 
 def quique(t, fase=0.0, k=1.0):
     q = abs(math.sin((t + fase)*2*math.pi*1.55))
-    return dict(pd=dict(dobra=9*q*k), pe=dict(dobra=9*q*k), d=dict(fle=2*q*k), e=dict(fle=2*q*k))
+    return dict(pd=dict(dobra=5*q*k), pe=dict(dobra=5*q*k), d=dict(fle=2*q*k), e=dict(fle=2*q*k))
 
 X0K, X0B = 280, 280 + PB.D*S
 
@@ -95,10 +95,10 @@ def queda(ta):
 
 # ------------------------------------------------------------------ posições + contato (nada atravessa)
 # pés que andam: gingado de boxe (troca de base em ritmo) + passos automáticos a cada golpe
-PIS_K = CO.Pisada(lambda t: (AC.soma(K(t), quique(t, 0, .8 if t < 5.9 else 0)), trilha(t, PASSOS_K)[0]),
-                  ginga=lambda t: (14*(1 - seg(t, 5.8, 6.2)), 1.5))
-PIS_B = CO.Pisada(lambda t: (AC.soma(B(t), quique(t, .27, .8 if t < 5.4 else 0)), trilha(t, PASSOS_B)[0]),
-                  ginga=lambda t: (14*(1 - seg(t, 5.3, 5.5)), 1.5))
+PIS_K = CO.Pisada(lambda t: (CO.neutras(AC.soma(K(t), quique(t, 0, .8 if t < 5.9 else 0))), trilha(t, PASSOS_K)[0]), limiar=12)
+PIS_K.base_min = 26.0
+PIS_B = CO.Pisada(lambda t: (CO.neutras(AC.soma(B(t), quique(t, .27, .8 if t < 5.4 else 0))), trilha(t, PASSOS_B)[0]), limiar=12)
+PIS_B.base_min = 26.0
 _C = {}
 def posicoes(ta):
     ta = round(ta, 4)

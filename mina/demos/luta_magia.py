@@ -59,8 +59,10 @@ def trilha(t, passos):
 
 X0K, X0B = 260, 260 + D*S
 
-PIS_K = CO.Pisada(lambda t: (AC.soma(K(t), AC.respiracao(t, .6)), trilha(t, PASSOS_K)[0]), ginga=lambda t: (6, .8))
-PIS_B = CO.Pisada(lambda t: (AC.soma(B(t), AC.respiracao(t, .6, 1.3)), trilha(t, PASSOS_B)[0]), ginga=lambda t: (6, .8))
+PIS_K = CO.Pisada(lambda t: (CO.neutras(AC.soma(K(t), AC.respiracao(t, .6))), trilha(t, PASSOS_K)[0]), limiar=12)
+PIS_K.base_min = 26.0
+PIS_B = CO.Pisada(lambda t: (CO.neutras(AC.soma(B(t), AC.respiracao(t, .6, 1.3))), trilha(t, PASSOS_B)[0]), limiar=12)
+PIS_B.base_min = 26.0
 _C = {}
 def estado(ta):
     ta = round(ta, 4)

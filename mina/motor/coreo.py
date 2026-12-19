@@ -153,6 +153,20 @@ def assentar_pes(pose, pes):
     pose["dy"] = L - H - pose.get("pulo", 0.0)
     return pose
 
+# ------------------------------------------------------------------ pernas NEUTRAS (estilo aprovado)
+def neutras(p, k=1.0):
+    """pés perto, debaixo do corpo, joelhos quase retos. Golpes só abrem um pouco a base; chute e salto não mudam."""
+    p = dict(p)
+    if p.get("pulo", 0) > 30 or k <= 0: return p
+    for c in ("pd", "pe"):
+        v = dict(p.get(c, {}))
+        if v.get("livre", 0) > .3: continue
+        f = 1 - .62*k
+        v["fle"] = v.get("fle", 0)*f; v["dobra"] = min(v.get("dobra", 0)*(1 - .6*k), 34 + 200*(1 - k)); v["pe"] = v.get("pe", 0)*f
+        p[c] = v
+    p["avanco"] = p.get("avanco", 0)*(1 - .6*k)
+    return p
+
 # ------------------------------------------------------------------ MOLAS: movimento secundário (follow-through / overlap)
 class Molas:
     """Cada canal escolhido da pose segue o seu alvo por uma mola amortecida (frequência f em Hz, amortecimento z).

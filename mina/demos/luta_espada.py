@@ -76,8 +76,10 @@ def vista_b(ta):
     u = (ta - t0)/(t1 - t0)
     return [("lado", True), ("costas", False), ("lado", False), ("frente", False), ("lado", True)][min(4, int(u*5))]
 
-PIS_K = CO.Pisada(lambda t: (K(t), _trilha(t, PASSOS_K)[0]), ginga=lambda t: (10*(1 - seg(t, 4.1, 4.3)), 1.1))
-PIS_B = CO.Pisada(lambda t: (B(t), _trilha(t, PASSOS_B)[0]), ginga=lambda t: (10*(1 - seg(t, 3.9, 4.1)), 1.1))
+PIS_K = CO.Pisada(lambda t: (CO.neutras(K(t)), _trilha(t, PASSOS_K)[0]), limiar=12)
+PIS_K.base_min = 26.0
+PIS_B = CO.Pisada(lambda t: (CO.neutras(B(t)), _trilha(t, PASSOS_B)[0]), limiar=12)
+PIS_B.base_min = 26.0
 _C = {}
 def estado(ta):
     ta = round(ta, 4)
