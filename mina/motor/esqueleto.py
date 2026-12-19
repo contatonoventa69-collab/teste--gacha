@@ -83,6 +83,46 @@ def tubo(pts, w, cores, r=None, cap="round"):
             f'<path d="{d}" fill="none" stroke="{s}" stroke-width="{w:.1f}" stroke-linecap="{cap}" stroke-linejoin="round"/>'
             f'<path d="{d}" transform="translate({dx:.1f},{dy:.1f})" fill="none" stroke="{a}" stroke-width="{w*.66:.1f}" stroke-linecap="{cap}" stroke-linejoin="round"/>')
 
+
+# ------------------------------------------------------------------ tubo com largura variável (perna que afina: coxa -> tornozelo)
+def _suave(pts, it=3):
+    """Chaikin: arredonda os cantos (joelho) mantendo as pontas."""
+    for _ in range(it):
+        q = [pts[0]]
+        for a, b in zip(pts[:-1], pts[1:]):
+            q += [(a[0]*.75+b[0]*.25, a[1]*.75+b[1]*.25), (a[0]*.25+b[0]*.75, a[1]*.25+b[1]*.75)]
+        q.append(pts[-1]); pts = q
+    return pts
+
+def _contorno(pts, w0, w1, dx=0.0, dy=0.0):
+    """contorno fechado de um tubo que vai de largura w0 a w1, com pontas redondas."""
+    P = _suave(pts)
+    L = [0.0]
+    for a, b in zip(P[:-1], P[1:]): L.append(L[-1] + math.hypot(b[0]-a[0], b[1]-a[1]))
+    tot = L[-1] or 1
+    esq, dir_ = [], []
+    for i, p in enumerate(P):
+        a = P[max(0, i-1)]; b = P[min(len(P)-1, i+1)]
+        tx, ty = b[0]-a[0], b[1]-a[1]; tl = math.hypot(tx, ty) or 1; nx, ny = -ty/tl, tx/tl
+        r = (w0 + (w1-w0)*L[i]/tot)/2
+        esq.append((p[0]+nx*r+dx, p[1]+ny*r+dy)); dir_.append((p[0]-nx*r+dx, p[1]-ny*r+dy))
+    def cap(i, r, sgn):
+        p = P[i]; a_ = P[max(0, i-1)]; b_ = P[min(len(P)-1, i+1)]
+        tx, ty = b_[0]-a_[0], b_[1]-a_[1]; tl = math.hypot(tx, ty) or 1; tx, ty = tx/tl, ty/tl; nx, ny = -ty, tx
+        out = []
+        for k in range(1, 12):
+            th = math.pi*k/12
+            out.append((p[0]+sgn*(nx*math.cos(th)+tx*math.sin(th))*r+dx, p[1]+sgn*(ny*math.cos(th)+ty*math.sin(th))*r+dy))
+        return out
+    pts_ = esq + cap(len(P)-1, w1/2, 1) + list(reversed(dir_)) + cap(0, w0/2, -1)
+    return "M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in pts_) + "Z"
+
+def tubo_afina(pts, w0, w1, cores):
+    a, l, s = cores
+    dx, dy = LUZ[0]*w0*.14, LUZ[1]*w0*.14
+    return (f'<path d="{_contorno(pts, w0, w1)}" fill="{s}" stroke="{l}" stroke-width="{2*LW:.1f}" stroke-linejoin="round"/>'
+            f'<path d="{_contorno(pts, w0*.64, w1*.64, dx, dy)}" fill="{a}"/>')
+
 def _ate(pts, frac):
     """sub-caminho do início até a fração do comprimento total."""
     segs = [math.hypot(pts[i+1][0]-pts[i][0], pts[i+1][1]-pts[i][1]) for i in range(len(pts)-1)]
@@ -163,10 +203,7 @@ def perna(chain, vista, pal, larg=44, pe_ang=0.0):
     H, K, A, v, b = chain
     ps = [proj(p, vista) for p in (H, K, A)]
     pts = [(p[0], p[1]) for p in ps]
-    o = tubo(pts, larg, pal["calca"], r=larg*.7)
-    # barra da calça
-    cp = _ate(pts, .97); q = cp[-1]
-    o += f'<path d="M{q[0]-larg*.52:.1f} {q[1]:.1f} L{q[0]+larg*.52:.1f} {q[1]:.1f}" stroke="{pal["calca"][1]}" stroke-width="2" opacity=".6"/>'
+    o = tubo_afina(pts, larg, larg*.78, pal["calca"])
     # tênis conforme a direção do pé na vista
     f3 = _rodr((0, 0, 1), (1, 0, 0), 0)
     fp = proj(f3, vista); fx = fp[0]-CX; fz = fp[2]
@@ -175,18 +212,18 @@ def perna(chain, vista, pal, larg=44, pe_ang=0.0):
     def P(d, f=ta): return f'<path d="{d}" fill="{f}" stroke="{tl}" stroke-width="{LW}" stroke-linejoin="round"/>'
     if abs(fx) > .5:   # perfil
         sx = 1 if fx > 0 else -1
-        t = (f"M-24 -6 L12 -6 C30 2 50 14 54 28 C56 38 50 44 40 44 L-24 44 C-32 44 -34 36 -32 26Z")
-        g = P(t) + f'<path d="M-32 34 L55 34" stroke="{tl}" stroke-width="2" opacity=".6"/>' + \
+        t = "M-20 -8 C-6 -12 10 -9 18 -3 C34 6 54 14 56 30 C57 41 50 46 38 46 L-16 46 C-30 46 -34 38 -32 26 C-31 10 -29 -4 -20 -8Z"
+        g = P(t) + f'<path d="M-31 33 Q12 37 55 33" stroke="{tl}" stroke-width="2" fill="none" opacity=".6"/>' + \
             f'<path d="M-4 4 L18 8 M0 12 L24 16" stroke="{tl}" stroke-width="1.6" opacity=".7"/>'
         o += f'<g transform="translate({ax:.1f},{ay:.1f}) rotate({sx*pe_ang:.1f}) scale({sx},1)">{g}</g>'
     elif fz > 0:      # bico para a câmera
-        g = (P("M-22 -4 Q-24 20 -20 36 Q0 44 20 36 Q24 20 22 -4 Q0 -10 -22 -4Z") +
-             P("M-22 30 Q0 40 22 30 L22 38 Q0 48 -22 38Z", ts) +
+        g = (P("M-18 -6 C-26 6 -27 26 -21 37 Q0 47 21 37 C27 26 26 6 18 -6 Q0 -12 -18 -6Z") +
+             P("M-23 30 Q0 41 23 30 C24 34 23 37 21 39 Q0 49 -21 39 C-23 37 -24 34 -23 30Z", ts) +
              f'<path d="M-8 8 L8 8 M-8 15 L8 15" stroke="{tl}" stroke-width="1.6" opacity=".7"/>')
         o += f'<g transform="translate({ax:.1f},{ay:.1f})">{g}</g>'
     else:             # calcanhar (de costas)
-        g = P("M-20 -2 C-22 14 -22 32 -18 42 L18 42 C22 32 22 14 20 -2 Q0 -8 -20 -2Z") + \
-            f'<path d="M-20 34 L20 34" stroke="{tl}" stroke-width="2"/><rect x="-6" y="4" width="12" height="16" rx="3" fill="{ts}"/>'
+        g = P("M-17 -4 C-24 10 -24 30 -19 40 Q0 48 19 40 C24 30 24 10 17 -4 Q0 -10 -17 -4Z") + \
+            f'<path d="M-21 33 Q0 40 21 33" stroke="{tl}" stroke-width="2" fill="none"/><rect x="-6" y="4" width="12" height="16" rx="6" fill="{ts}"/>'
         o += f'<g transform="translate({ax:.1f},{ay:.1f})">{g}</g>'
     prof = (ps[1][2] + ps[2][2])/2
     return prof, o, (ax, ay)

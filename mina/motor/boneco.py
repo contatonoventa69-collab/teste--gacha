@@ -60,46 +60,74 @@ def _parte_frente(kind, modo, expr="neutro", **kw):
 # ------------------------------------------------------------------ paletas do esqueleto
 PAL = {
     "kenzo": dict(pele=VS.PAL["kenzo"]["sk"], manga=VS.PAL["kenzo"]["roupa"], punho_manga=VS.PAL["kenzo"]["gola"],
-                  calca=VS.PAL["kenzo"]["calca"], tenis=VS.PAL["kenzo"]["tenis"], relogio="d", larg_perna=52),
+                  calca=VS.PAL["kenzo"]["calca"], tenis=VS.PAL["kenzo"]["tenis"], relogio="d", larg_perna=60),
     "bruno": dict(pele=VS.PAL["bruno"]["sk"], manga=VS.PAL["bruno"]["roupa"], calca=VS.PAL["bruno"]["calca"],
-                  tenis=VS.PAL["bruno"]["tenis"], manga_frac=.3, larg_perna=54),
+                  tenis=VS.PAL["bruno"]["tenis"], manga_frac=.3, larg_perna=62),
 }
 
-OMBRO = (54, 390); QUADRIL = (26, 524)
-L_BRACO = (62, 56); L_PERNA = (116, 116)
+OMBRO = (54, 390); QUADRIL = (28, 548)
+L_BRACO = (62, 56); L_PERNA = (104, 104)
 DEF_BRACO = dict(lev=6, fle=4, dobra=10, tor=0, mao="relaxada")
 DEF_PERNA = dict(lev=0, fle=0, dobra=0, pe=0)
 
-def _torso_lado(p):
-    ga, gl, gs = p["roupa"]; k = CH.uid()
-    o = CH.P("M196 316 L232 316 L234 372 L194 372Z", p["sk"][0], p["sk"][1])
-    o += (f'<defs><linearGradient id="{k}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{gs}"/>'
-          f'<stop offset=".7" stop-color="#3A3C44"/><stop offset="1" stop-color="{gs}"/></linearGradient></defs>')
-    o += CH.P(VS.TORSO_L, f"url(#{k})", gl) + CH.clip(VS.TORSO_L, CH.sh("M150 360 L186 360 L176 510 L150 510Z", gs, .9))
-    if p.get("gola_alta", p is VS.PAL["kenzo"]):
-        o += CH.P("M186 334 Q210 328 234 334 L238 376 Q212 384 184 376Z", p["gola"][0], gl, 1.6)
-        o += f'<path d="M192 350 Q212 356 236 350" stroke="#40424C" stroke-width="1.4" fill="none"/>'
-    else:
-        o += f'<path d="M206 368 Q222 378 240 372" stroke="{p["gola"][0]}" stroke-width="5" fill="none" stroke-linecap="round"/>'
+# ------------------------------------------------------------------ tronco e quadril redesenhados (linguagem de formas)
+# Estudo: chibi = tronco em ‘feijão/pera’ (mais estreito em cima, arredondado embaixo), pernas saindo da base do feijão,
+# membros ‘macarrão’ sem joelho saltado, nada de quinas retas (círculo/curva = simpático, quadrado = rígido).
+# As três vistas usam a MESMA silhueta-base (largura de frente/costas, profundidade ~70% no lado).
+FEIJAO_F = ("M180 350 C164 352 152 362 149 378 C145 396 147 418 147 440 C145 470 143 508 152 527 "
+            "C167 542 186 547 200 547 C214 547 233 542 248 527 C257 508 255 470 253 440 "
+            "C253 418 255 396 251 378 C248 362 236 352 220 350 Q200 {gola} 180 350Z")
+FEIJAO_L = ("M196 350 C180 352 170 366 168 388 C166 418 171 452 169 486 C167 510 173 532 192 541 "
+            "C210 547 232 545 244 532 C252 514 251 488 249 460 C247 431 252 405 248 385 C244 363 230 350 212 348Z")
+PESCOCO_F = "M187 320 L213 320 C213 336 215 348 219 358 Q200 366 181 358 C185 348 187 336 187 320Z"
+PESCOCO_L = "M198 318 L222 318 C222 334 224 346 228 356 Q212 362 196 356 C198 346 198 334 198 318Z"
+GOLA_F = "M178 332 Q200 325 222 332 C227 344 227 357 222 368 Q200 376 178 368 C173 357 173 344 178 332Z"
+GOLA_L = "M190 334 Q212 328 233 334 C237 346 237 358 233 368 Q211 375 189 368 C186 357 186 345 190 334Z"
+BACIA_F = "M150 508 C146 552 166 580 200 582 C234 580 254 552 250 508Z"
+BACIA_L = "M170 508 C165 550 184 576 208 576 C232 576 252 550 248 508Z"
+
+def _grad(cores, vert=False):
+    ga, gl, gs = cores; k = CH.uid()
+    x2, y2 = ("0", "1") if vert else ("1", "0")
+    return k, (f'<defs><linearGradient id="{k}" x1="0" y1="0" x2="{x2}" y2="{y2}"><stop offset="0" stop-color="{gs}"/>'
+               f'<stop offset=".62" stop-color="{ga}"/><stop offset="1" stop-color="{gs}"/></linearGradient></defs>')
+
+def _torso(p, vista):
+    ga, gl, gs = p["roupa"]; ska, skl, sks = p["sk"]
+    alta = p is VS.PAL["kenzo"]
+    k, dg = _grad(p["roupa"])
+    if vista == "lado":
+        o = CH.P(PESCOCO_L, ska, skl) + dg
+        o += CH.P(FEIJAO_L, f"url(#{k})", gl)
+        o += CH.clip(FEIJAO_L, CH.sh("M150 340 C176 380 184 460 178 540 L150 540Z", gs, .9) +                     # costas na sombra
+                     f'<path d="M232 392 C244 420 244 470 236 512" stroke="#FFFFFF" stroke-width="6" opacity=".07" fill="none"/>'
+                     f'<path d="M180 514 Q210 526 246 512" stroke="{gl}" stroke-width="1.3" opacity=".35" fill="none"/>')
+        if alta: o += CH.P(GOLA_L, p["gola"][0], gl, 1.6) + f'<path d="M192 351 Q212 357 235 351" stroke="#40424C" stroke-width="1.3" fill="none"/>'
+        else:    o += f'<path d="M206 362 Q224 372 242 366" stroke="{p["gola"][0]}" stroke-width="5" fill="none" stroke-linecap="round"/>'
+        return o
+    gola = 346 if alta else 368
+    T = FEIJAO_F.format(gola=gola)
+    o = CH.P(PESCOCO_F, ska, skl) + dg
+    o += CH.P(T, f"url(#{k})", gl)
+    if vista == "frente":
+        o += CH.clip(T, CH.sh("M140 350 C160 380 166 460 160 540 L140 540Z", gs, .85) +
+                     f'<path d="M200 {gola+20} L200 520" stroke="{gl}" stroke-width="1.3" opacity=".35"/>'
+                     f'<path d="M162 512 Q200 526 238 512" stroke="{gl}" stroke-width="1.3" opacity=".3" fill="none"/>'
+                     f'<path d="M234 388 C242 420 242 460 238 500" stroke="#FFFFFF" stroke-width="7" opacity=".07" fill="none"/>')
+    else:   # costas
+        o += CH.clip(T, CH.sh("M240 350 C228 380 226 460 236 540 L262 540 L262 350Z", gs, .85) +
+                     f'<path d="M200 382 L200 520" stroke="{gl}" stroke-width="1.3" opacity=".3"/>'
+                     f'<path d="M160 418 Q180 408 192 428 M240 418 Q220 408 208 428" stroke="{gl}" stroke-width="1.2" fill="none" opacity=".35"/>')
+    if alta: o += CH.P(GOLA_F, p["gola"][0], gl, 1.6) + f'<path d="M180 350 Q200 357 220 350" stroke="#40424C" stroke-width="1.3" fill="none"/>'
+    else:    o += f'<path d="M181 352 Q200 {gola+2} 219 352" stroke="{p["gola"][0]}" stroke-width="5" fill="none" stroke-linecap="round"/>'
     return o
 
-def _torso_costas(p):
-    ga, gl, gs = p["roupa"]; k = CH.uid()
-    o = CH.P("M181 318 L219 318 L221 372 L179 372Z", p["sk"][0], p["sk"][1])
-    MT = "M164 366 Q200 360 236 366 C252 370 258 382 258 398 C256 430 254 460 254 498 Q200 506 146 498 C146 460 144 430 142 398 C142 382 148 370 164 366Z"
-    o += (f'<defs><linearGradient id="{k}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{gs}"/>'
-          f'<stop offset=".5" stop-color="#30323A"/><stop offset="1" stop-color="{gs}"/></linearGradient></defs>')
-    o += CH.P(MT, f"url(#{k})", gl) + f'<path d="M200 380 L200 496" stroke="#3A3C46" stroke-width="1.4" opacity=".6"/>'
-    o += f'<path d="M156 420 Q178 410 190 430 M244 420 Q222 410 210 430" stroke="#3A3C46" stroke-width="1.3" fill="none" opacity=".6"/>'
-    if p is VS.PAL["kenzo"]: o += CH.P("M170 334 Q200 328 230 334 L232 372 Q200 380 168 372Z", p["gola"][0], gl, 1.6)
-    else: o += f'<path d="M166 368 Q200 378 234 368" stroke="{p["gola"][0]}" stroke-width="5" fill="none" stroke-linecap="round"/>'
-    return o
+def _torso_lado(p): return _torso(p, "lado")
+def _torso_costas(p): return _torso(p, "costas")
 
 def _quadril(p, vista):
     ca, cl, cs = p["calca"]
-    if vista == "lado":
-        return CH.P("M160 494 L256 494 L258 536 Q208 548 162 536Z", ca, cl)
-    return CH.P("M148 494 L252 494 L254 536 Q200 548 146 536Z", ca, cl)
+    return CH.P(BACIA_L if vista == "lado" else BACIA_F, cs, cl)
 
 def _pt_rot(p, c, ang):
     a = math.radians(ang); x, y = p[0]-c[0], p[1]-c[1]
@@ -123,7 +151,7 @@ def corpo(kind, vista, pose, expr="neutro", T=0.0, piscar=False, **kw):
         q = E._rot_x(p, hip_c, -inc)   # positivo = inclina para a frente
         return q
     if vista == "frente":
-        d0, tr = _parte_frente(kind, "tronco", expr, **kw); defs += d0
+        tr = _torso(pv, "frente")
         dh, cab = _parte_frente(kind, "cabeca", expr, closed=True, **kw) if piscar else _parte_frente(kind, "cabeca", expr, **kw)
         defs += dh
         rol = pose.get("cab_rol", 0.0)
